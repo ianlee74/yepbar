@@ -4,7 +4,7 @@
   "windows": ["settings"],
   "permissions": [
     "core:event:allow-listen", "core:event:allow-unlisten",
-    "allow-settings-view", "allow-save-settings", "allow-read-address", "allow-connect", "allow-preview",
+    "allow-settings-view", "allow-save-settings", "allow-read-address", "allow-organizations", "allow-connect", "allow-preview",
     "allow-test-notification", "allow-open-help", "allow-open-logs", "allow-check-update", "allow-install-update"
   ]
 }

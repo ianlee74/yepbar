@@ -14,6 +14,7 @@ A small Windows taskbar app that tells you at once when an Azure DevOps pull req
 | Host | Why |
 |---|---|
 | `dev.azure.com`, `vssps.dev.azure.com` | Azure DevOps, for the organizations you add |
+| `app.vssps.visualstudio.com` | Listing your organizations when you add an account, if the Azure CLI is signed in |
 | `github.com` and its download hosts | Update checks and updates. You can turn checks off |
 
 If you sign in with the Azure CLI, that program contacts Microsoft itself. The installer downloads Microsoft's WebView2 if Windows doesn't have it.

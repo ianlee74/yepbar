@@ -45,6 +45,7 @@ fn main() {
             commands::settings_view,
             commands::save_settings,
             commands::read_address,
+            commands::organizations,
             commands::connect,
             commands::preview,
             commands::test_notification,

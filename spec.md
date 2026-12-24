@@ -340,7 +340,7 @@ Tauri's own plugin documents notification buttons as mobile only, so this needs 
 
 ## 11. First run and settings
 
-1. Paste an organization or project URL.
+1. Choose an organization from those the Azure CLI can see, or paste an organization or project URL.
 2. The Azure CLI sign-in is detected, or a PAT is requested with the exact scopes needed.
 3. Pick projects, and optionally repositories.
 4. Choose reviewer or all scope, seeing how many PRs each would list now.

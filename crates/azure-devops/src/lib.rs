@@ -36,11 +36,26 @@ const FIVE_MINUTES: Duration = Duration::from_secs(300);
 pub struct Hosts {
     pub dev: String,
     pub identity: String,
+    pub profile: String,
 }
 impl Default for Hosts {
     fn default() -> Self {
-        Self { dev: "https://dev.azure.com".into(), identity: "https://vssps.dev.azure.com".into() }
+        Self { dev: "https://dev.azure.com".into(), identity: "https://vssps.dev.azure.com".into(), profile: "https://app.vssps.visualstudio.com".into() }
     }
+}
+
+/// The organizations this sign-in belongs to, so nobody has to paste an address. Needs an Azure CLI sign-in:
+/// an access token usually covers one organization and can't ask.
+pub async fn organizations(credentials: Credentials, hosts: &Hosts, log: Arc<Log>) -> ReadResult<Vec<String>> {
+    let client = Client::new(credentials, None, log);
+    let me = client.get(&format!("{}/_apis/profile/profiles/me?api-version=7.1", hosts.profile)).await?;
+    let id = me["id"].as_str().ok_or_else(|| ReadError::Failed("the answer wasn't readable".into()))?;
+    let found = client.get(&format!("{}/_apis/accounts?memberId={}&api-version=7.1", hosts.profile, enc(id))).await?;
+    let names = found["value"].as_array().into_iter().flatten().filter_map(|o| o["accountName"].as_str());
+    let mut names: Vec<String> = names.filter(|n| parse_address(n).is_some_and(|a| a.organization == **n)).map(String::from).collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
+    Ok(names)
 }
 
 struct Cache<T> {

@@ -80,6 +80,48 @@ export function ProjectPicker({ account, have, done, cancel }: { account: Accoun
   );
 }
 
+/** The organizations the Azure CLI can see, or an address to paste. `address` is what either one gives. */
+function Organization({ address, setAddress }: { address: string; setAddress: (a: string) => void }) {
+  const [found, setFound] = useState<string[]>();
+  const [why, setWhy] = useState<string>();
+  const [pasting, setPasting] = useState(true);
+  const box = useRef<HTMLDivElement>(null);
+  const typed = useRef("");
+  const hadFocus = useRef(false);
+  typed.current = address;
+  const look = () => {
+    setWhy(undefined);
+    setFound(undefined);
+    call<string[]>("organizations").then((names) => {
+      // Someone who has started typing keeps their address. Coming back keeps the choice.
+      const pick = names.find((n) => n === typed.current) ?? (typed.current ? undefined : names[0]);
+      if (pick) {
+        hadFocus.current = !!box.current?.contains(document.activeElement);
+        setPasting(false);
+        setAddress(pick);
+      }
+      setFound(names);
+    }, (e) => { setFound([]); setWhy(text(e)); });
+  };
+  useEffect(look, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pasting && hadFocus.current) box.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    hadFocus.current = false;
+  }, [pasting]);
+  const other = "?"; // Never an organization's name.
+  return (
+    <div ref={box}>
+      {!!found?.length && (
+        <Choice label="Which organization?" value={pasting ? other : address} set={(v) => { setPasting(v === other); setAddress(v === other ? "" : v); }}
+          options={[...found.map((n): [string, string] => [n, n]), [other, "Another one"]]} />
+      )}
+      {pasting && <Text key="address" autoFocus label="Your Azure DevOps address" placeholder="https://dev.azure.com/your-organization" hint="Paste the address of your organization, or of any project or PR in it." value={address} set={setAddress} />}
+      <p className="small" role="status">{!found && "Looking for your organizations…"}{why && `To choose from a list instead: ${why}`}{found && !found.length && !why && "The Azure CLI's sign-in has no organizations."}</p>
+      {found && !found.length && <button type="button" className="link" onClick={look}>Look again</button>}
+    </div>
+  );
+}
+
 /** Address, sign-in, projects. Used on first run and when adding another account. */
 export function AddAccount({ done, cancel, last = "Add" }: { done: (a: Account, s: Source[]) => void | Promise<void>; cancel?: () => void; last?: string }) {
   const [step, setStep] = useState(0);
@@ -99,7 +141,7 @@ export function AddAccount({ done, cancel, last = "Add" }: { done: (a: Account, 
     try {
       if (step === 0) {
         const a = await call<{ organization: string; project: string | null }>("read_address", { text: address });
-        setAccount({ ...account, organization: a.organization, name: account.name || a.organization });
+        setAccount({ ...account, organization: a.organization, name: a.organization });
         setProject(a.project);
         setStep(1);
       } else if (step === 1) {
@@ -120,7 +162,7 @@ export function AddAccount({ done, cancel, last = "Add" }: { done: (a: Account, 
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); void next(); }}>
-      {step === 0 && <Text key="address" autoFocus label="Your Azure DevOps address" placeholder="https://dev.azure.com/your-organization" hint="Paste the address of your organization, or of any project or PR in it." value={address} set={setAddress} />}
+      {step === 0 && <Organization address={address} setAddress={setAddress} />}
       {step === 1 && (
         <>
           <p>Organization: <b>{account.organization}</b></p>

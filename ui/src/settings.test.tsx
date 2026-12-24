@@ -38,6 +38,39 @@ test("first run goes from an address to watching", async () => {
   expect(screen.getByRole("navigation", { name: "Settings pages" })).toBeTruthy();
 });
 
+test("organizations from the Azure CLI can be picked, or another pasted", async () => {
+  const { m, user } = await show(true);
+  expect((await screen.findByText(/To choose from a list instead/)).textContent).toContain("az login");
+  m.answers.organizations = () => ["contoso", "fabrikam"];
+  await user.click(screen.getByRole("button", { name: "Look again" }));
+  expect(((await screen.findByLabelText("contoso")) as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByLabelText("Your Azure DevOps address")).toBeNull();
+  await user.click(screen.getByLabelText("Another one"));
+  expect((screen.getByLabelText("Your Azure DevOps address") as HTMLInputElement).value).toBe("");
+  await user.click(screen.getByLabelText("fabrikam"));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(m.calls.find((c) => c[0] === "read_address")?.[1]).toEqual({ text: "fabrikam" });
+  await screen.findByRole("group", { name: "Sign in with" });
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(((await screen.findByLabelText("fabrikam")) as HTMLInputElement).checked).toBe(true);
+});
+
+test("a list that arrives late doesn't replace what is being typed", async () => {
+  const m = mock(view(), true);
+  let arrive = (_: string[]) => {};
+  m.answers.organizations = () => new Promise<string[]>((ok) => { arrive = ok; });
+  setBridge(m);
+  render(<SettingsWindow />);
+  const user = userEvent.setup();
+  const field = (await screen.findByLabelText("Your Azure DevOps address")) as HTMLInputElement;
+  await user.type(field, "https://dev");
+  arrive(["contoso"]);
+  await screen.findByLabelText("contoso");
+  expect(field.value).toBe("https://dev");
+  expect(document.activeElement).toBe(field);
+  expect((screen.getByLabelText("Another one") as HTMLInputElement).checked).toBe(true);
+});
+
 test("a failed sign-in stays on that step and says why", async () => {
   const { m, user } = await show(true);
   m.answers.connect = () => Promise.reject("The Azure CLI isn't signed in. Run: az login");
