@@ -1,7 +1,7 @@
 # Yepbar: v1 specification
 
-**Status:** draft for review, 2026-12-24. A prototype exists in `prototype/`.
-**Name:** Yepbar, logo in `branding/`; "the app" below. **License:** MIT, once ownership is confirmed (section 15).
+**Status:** built on 2026-12-24, not released. Not yet tried on a real organization.
+**Name:** Yepbar, logo in `branding/`; "the app" below. **License:** MIT.
 **Companion file:** [azure-devops.md](azure-devops.md) holds the exact Azure DevOps requests and the test server fixture.
 
 ## 1. Overview
@@ -380,71 +380,71 @@ Each ends with something that runs.
 
 ## 14. Acceptance checklist
 
-Each line is at least one automated test unless marked *manual*.
+Each line is at least one automated test unless marked *manual*. Ticked lines passed on 2026-12-24, against the fake server only.
 
 **Accounts and sources**
-- [ ] Two accounts show in one list, and one failing leaves the other's rows, count and buttons working
-- [ ] Overlapping sources show an item once
-- [ ] A source override beats the global rule, and clearing it restores the global value
-- [ ] Filters don't change the count or notifications
-- [ ] Removing an account removes its secret and saved state
-- [ ] A made-up second provider with different capabilities works with no change to `core` or the panel
+- [x] Two accounts show in one list, and one failing leaves the other's rows, count and buttons working
+- [x] Overlapping sources show an item once
+- [x] A source override beats the global rule, and clearing it restores the global value
+- [x] Filters don't change the count or notifications
+- [ ] Removing an account removes its secret and saved state. *Each half is tested; the two together, in the app, are not*
+- [x] A made-up second provider with different capabilities works with no change to `core` or the panel
 
 **Rows**
-- [ ] Unresolved count includes active and pending threads only
-- [ ] Issues appear in order with the right text, tone and link
-- [ ] Can-complete: each of draft, conflict, failing blocking policy and unread policies prevents it; no policies allows it; a failing optional policy doesn't prevent it
-- [ ] Each PR state and its precedence; each run state; both sorts
-- [ ] Work item comes from the link, then the title, then the branch
-- [ ] My own unapproved PR gets an Approve button; a draft never counts as waiting
-- [ ] Reviewer scope finds me directly and through a group; all scope finds everything
-- [ ] A run held before it started is amber and listed before running runs
-- [ ] Two approvals on one run both show and act separately
-- [ ] A gate tied to a PR's source branch or merge ref shows on that PR
-- [ ] A gate for a group I'm in is mine; one for another group shows its approvers and no buttons
-- [ ] Each line of the "my review so far" table, including new commits after a rejection
-- [ ] A group's PR stops waiting once the group's vote is in
+- [x] Unresolved count includes active and pending threads only
+- [x] Issues appear in order with the right text, tone and link
+- [x] Can-complete: each of draft, conflict, failing blocking policy and unread policies prevents it; no policies allows it; a failing optional policy doesn't prevent it
+- [x] Each PR state and its precedence; each run state; both sorts
+- [x] Work item comes from the link, then the title, then the branch
+- [x] My own unapproved PR gets an Approve button; a draft never counts as waiting
+- [x] Reviewer scope finds me directly and through a group; all scope finds everything
+- [x] A run held before it started is amber and listed before running runs
+- [x] Two approvals on one run both show and act separately
+- [x] A gate tied to a PR's source branch or merge ref shows on that PR
+- [x] A gate for a group I'm in is mine; one for another group shows its approvers and no buttons
+- [x] Each line of the "my review so far" table, including new commits after a rejection
+- [x] A group's PR stops waiting once the group's vote is in
 
 **Reads**
-- [ ] More than 200 active PRs are all read
-- [ ] Failed approvals read: old approvals stay, stale, buttons off; good empty read: gone
-- [ ] Failed runs read keeps only runs; failed PR read keeps only PRs
-- [ ] Signed out: lists stay stale, no notification is raised, signing in recovers without a restart
-- [ ] Account switch is followed on the next read
-- [ ] 401 on a read: one fresh token, one retry, then an error
-- [ ] Token reused for up to 10 minutes; writes always get a fresh one
-- [ ] `Retry-After` is honoured; passes never overlap; a refresh during a pass runs one more
-- [ ] With the panel closed, no per-PR detail requests are sent
+- [x] More than 200 active PRs are all read
+- [x] Failed approvals read: old approvals stay, stale, buttons off; good empty read: gone
+- [x] Failed runs read keeps only runs; failed PR read keeps only PRs
+- [x] Signed out: lists stay stale, no notification is raised, signing in recovers without a restart
+- [x] Account switch is followed on the next read
+- [x] 401 on a read: one fresh token, one retry, then an error
+- [ ] Token reused for up to 10 minutes; writes always get a fresh one. *Tested except the 10-minute limit itself*
+- [x] `Retry-After` is honoured; passes never overlap; a refresh during a pass runs one more
+- [x] With the panel closed, no per-PR detail requests are sent
 
 **Actions**
-- [ ] Every action needs a confirm; reject without a reason sends nothing
-- [ ] Vote: right URL, my id, `{"vote":10}`
-- [ ] Complete: refused with nothing sent when inactive, draft, unmergeable, policies failing or unreadable
-- [ ] Complete always sends the source commit and never bypasses policy, even if the PR's options ask for it
-- [ ] Each completion-option rule, including another repository's policy being ignored and protected branches kept
-- [ ] Gate: refused with nothing sent when gone, on a different run, not mine, or approvals unreadable
-- [ ] The platform's refusal text reaches the row
-- [ ] Double click sends one write; a timeout sends no second write
-- [ ] A hold survives stale, failed and signed-out reads; ends on a good read that shows it done; releases after 2 minutes with the note
-- [ ] A focused button keeps focus across a refresh
-- [ ] An expired, reused or mismatched confirmation id writes nothing
-- [ ] A restart during an unknown result keeps the hold and sends nothing
+- [x] Every action needs a confirm; reject without a reason sends nothing
+- [x] Vote: right URL, my id, `{"vote":10}`
+- [x] Complete: refused with nothing sent when inactive, draft, unmergeable, policies failing or unreadable
+- [x] Complete always sends the source commit and never bypasses policy, even if the PR's options ask for it
+- [x] Each completion-option rule, including another repository's policy being ignored and protected branches kept
+- [x] Gate: refused with nothing sent when gone, on a different run, not mine, or approvals unreadable
+- [x] The platform's refusal text reaches the row
+- [x] Double click sends one write; a timeout sends no second write
+- [x] A hold survives stale, failed and signed-out reads; ends on a good read that shows it done; releases after 2 minutes with the note
+- [x] A focused button keeps focus across a refresh
+- [x] A reused or mismatched confirmation id writes nothing; an expired one is checked again, and writes nothing if the result changed
+- [x] A restart during an unknown result keeps the hold and sends nothing
 
 **Notifications**
-- [ ] One per episode; none repeated after a restart or a failed read; again after a vote reset
-- [ ] First run gives one summary; more than 3 at once are grouped
-- [ ] Others' approvals don't notify or count
-- [ ] A notification button never writes without the confirm dialog
+- [x] One per episode; none repeated after a restart or a failed read; again after a vote reset
+- [x] First run gives one summary; more than 3 at once are grouped
+- [x] Others' approvals don't notify or count
+- [x] A notification button never writes without the confirm dialog
 - [ ] *Manual:* toast, both buttons, badge, overlay, click with the app closed, Explorer restart, sleep and resume, 150% scaling, multiple monitors, light and dark, screen reader
 
 **Secrets**
-- [ ] A fake token appears in no log, settings file, error text or URL after a full run of the suite
-- [ ] A PR title containing HTML or script is shown as text
-- [ ] The interface can't reach the network or read a stored secret
+- [ ] A fake token appears in no log, settings file, error text or URL after a full run of the suite. *Log, errors and URLs are tested. The settings file has no field for a token, but typing one into the installed app is untested*
+- [x] A PR title containing HTML or script is shown as text
+- [x] The interface can't reach the network or read a stored secret
 
 ## 15. Needed from you
 
-1. **Ownership.** The original brief describes a panel in an internal dashboard. Confirm you're free to release this under MIT before anything is published.
+1. **Ownership.** *Confirmed on 2026-12-24.*
 2. **A test organization** in Azure DevOps for reads, ideally with a team reviewer and an approval that has several approvers.
 3. **Trademark check** for Yepbar before launch. The searches so far were inconclusive.
-4. **Code signing,** a paid certificate or service. Decide by milestone 7.
+4. **Code signing.** *Decided on 2026-12-24: not for now.*

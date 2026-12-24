@@ -1,0 +1,21 @@
+name: Something is wrong
+description: Yepbar did something it shouldn't, or didn't do something it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out tokens, organization names and PR titles. The log (Settings, About, Open the log folder) holds organization, project and repository names in its addresses, so check it before pasting any of it.
+  - type: textarea
+    id: what
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to see it }
+  - type: input
+    id: version
+    attributes: { label: Yepbar version, description: "Settings, About" }
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes: { label: Windows version }

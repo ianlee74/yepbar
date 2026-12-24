@@ -1,0 +1,69 @@
+name: Desktop
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: false
+      release:
+        description: Sign the update file. Fails without the update key.
+        type: boolean
+        default: false
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - name: Use the proposed release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/set-version.mjs "$VERSION"
+        shell: bash
+      - run: node --test "tests/*.test.mjs"
+      - run: pnpm --dir ui test
+      - run: pnpm --dir ui build
+      - run: cargo test --workspace --locked
+      - name: Package without signing
+        if: ${{ !inputs.release }}
+        shell: bash # PowerShell drops the --
+        run: |
+          pnpm --dir app tauri build -- --locked
+          node scripts/package.mjs
+      - name: Package and sign the update
+        if: ${{ inputs.release }}
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm --dir app tauri build --config src-tauri/tauri.release.conf.json -- --locked
+          node scripts/package.mjs --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Yepbar-windows-latest-${{ inputs.version || github.sha }}
+          if-no-files-found: error
+          path: release/*
+
+  # Keeps Windows-only code out of the parts a macOS version would share.
+  portable:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked -p yepbar-core -p yepbar-azure-devops

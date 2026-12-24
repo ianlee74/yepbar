@@ -1,0 +1,91 @@
+//! Yepbar's desktop shell. All rules live in `yepbar-core`; this connects them to Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod commands;
+mod desk;
+mod place;
+mod secrets;
+mod system;
+mod toast;
+mod windows_ui;
+
+use desk::Desk;
+use std::sync::mpsc;
+use tauri::{Manager, RunEvent};
+use tauri_plugin_autostart::MacosLauncher;
+
+/// Added by Windows when it starts the app at sign-in. Nothing opens then.
+const AT_SIGN_IN: &str = "--at-sign-in";
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            #[cfg(feature = "test-server")]
+            if desk::test_command(app, &args) {
+                return;
+            }
+            // Windows can start a second copy for a notification; the running one gets the click itself.
+            if !args.iter().any(|a| a == toast::ACTIVATED_FLAG || a == AT_SIGN_IN) {
+                windows_ui::open_home(app);
+            }
+        }))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_SIGN_IN])))
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            commands::view,
+            commands::refresh,
+            commands::open_action,
+            commands::cancel_action,
+            commands::confirm_action,
+            commands::open_link,
+            commands::close_panel,
+            commands::set_pinned,
+            commands::open_settings,
+            commands::resume,
+            commands::settings_view,
+            commands::save_settings,
+            commands::read_address,
+            commands::connect,
+            commands::preview,
+            commands::test_notification,
+            commands::open_help,
+            commands::open_logs,
+            commands::check_update,
+            commands::install_update,
+        ])
+        .on_window_event(windows_ui::on_event)
+        .setup(|app| {
+            let app = app.handle().clone();
+            let args: Vec<String> = std::env::args().collect();
+            let quiet = args.iter().any(|a| a == toast::ACTIVATED_FLAG || a == AT_SIGN_IN);
+            Desk::start(&app)?;
+            let desk = app.state::<Desk>();
+            desk.log.line(&format!("start version={} quiet={quiet} elevated={}", app.package_info().version, system::elevated()));
+
+            let registered = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| toast::register(&exe).map_err(|e| e.to_string()));
+            windows_ui::make_tray(&app)?;
+            let (click_tx, click_rx) = mpsc::channel();
+            let (ready_tx, ready_rx) = mpsc::channel();
+            toast::listen(click_tx, ready_tx);
+            let listening = ready_rx.recv().map_err(|e| e.to_string()).and_then(|r| r.map_err(|e| e.to_string()));
+            desk.log.line(&format!("notifications registered={registered:?} listening={listening:?}"));
+            let handle = app.clone();
+            std::thread::spawn(move || click_rx.into_iter().for_each(|args| desk::clicked(&handle, &args)));
+
+            let handle = app.clone();
+            system::watch(move |change| desk::system_changed(&handle, change));
+            desk::run_loops(&app);
+            if !quiet || desk.settings().app.taskbar_button {
+                windows_ui::open_at_start(&app, quiet);
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Yepbar could not start");
+    app.run(|_, event| {
+        // Closing a window must not end the app. Quit passes a code.
+        if let RunEvent::ExitRequested { api, code: None, .. } = event {
+            api.prevent_exit()
+        }
+    });
+}

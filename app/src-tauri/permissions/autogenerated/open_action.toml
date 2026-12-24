@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-action"
+description = "Enables the open_action command without any pre-configured scope."
+commands.allow = ["open_action"]
+
+[[permission]]
+identifier = "deny-open-action"
+description = "Denies the open_action command without any pre-configured scope."
+commands.deny = ["open_action"]
