@@ -1,0 +1,35 @@
+name: Nightly Mac
+on:
+  schedule:
+    - cron: "17 8 * * *" # 2:17 or 3:17 am US Central
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: look
+        # An hour over a day, because GitHub can start a schedule late.
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || -n "$(git log -1 --since='25 hours ago' --format=%h)" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing changed in the past day."
+          fi
+
+  # There is no Mac app yet. This keeps Windows-only code out of the parts one would share.
+  # The nightly Mac build goes here once the app runs on macOS.
+  mac:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked -p yepbar-core -p yepbar-azure-devops

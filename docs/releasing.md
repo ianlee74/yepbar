@@ -19,6 +19,12 @@ Pushing a tag such as `v1.2.3` by hand builds that version and leaves it as a dr
 
 **The first release is by hand.** Until one is published, pushes to `main` release nothing. Running **Release now** makes 0.1.0.
 
+## Mac
+
+Mac work never runs on a pull request or holds up a Windows release. **Nightly Mac** runs once a night, and only if `main` changed in the past day. You can also run it by hand.
+
+There is no Mac app yet, so for now it tests the parts a Mac version would share. When there is one, its nightly build belongs in that workflow.
+
 ## Set up once
 
 1. **Update key.** *Done on 2026-12-24.* Updates must be signed, and a copy that has the old public key can never accept a new one. Make the key, then keep the private file and its password somewhere safe outside this repository.
