@@ -7,3 +7,4 @@ gen/schemas/
 *.key
 *.pfx
 .claude/settings.local.json
+.claude/launch.json

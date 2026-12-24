@@ -1,8 +1,11 @@
 //! Azure DevOps Services. See `azure-devops.md` for where each request and rule comes from.
 pub mod auth;
 mod actions;
+mod address;
 mod client;
 mod map;
+
+pub use address::{parse_address, Address};
 
 use async_trait::async_trait;
 use auth::{AzCli, Credentials, Secret, Stamp};
