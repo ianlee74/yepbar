@@ -12,6 +12,9 @@ const RESOURCE: &str = "499b84ac-1321-427f-aa17-267ca6975798";
 const KEEP: Duration = Duration::from_secs(600);
 const MARGIN_SECS: i64 = 300;
 
+/// Times and sizes of the files that hold the sign-in.
+pub type Stamp = Vec<Option<(SystemTime, u64)>>;
+
 pub struct Token {
     pub value: String,
     /// Seconds since 1970, when known.
@@ -22,7 +25,7 @@ pub struct Token {
 pub trait TokenSource: Send + Sync {
     async fn token(&self) -> Result<Token, String>;
     /// Changes when someone signs in, out or switches account.
-    fn stamp(&self) -> Vec<Option<(SystemTime, u64)>>;
+    fn stamp(&self) -> Stamp;
 }
 
 pub struct AzCli {
@@ -63,7 +66,7 @@ impl TokenSource for AzCli {
         Ok(Token { value: value.into(), expires_on: json.as_ref().and_then(|j| j["expires_on"].as_i64()) })
     }
 
-    fn stamp(&self) -> Vec<Option<(SystemTime, u64)>> {
+    fn stamp(&self) -> Stamp {
         ["msal_token_cache.json", "msal_token_cache.bin", "azureProfile.json"]
             .map(|f| std::fs::metadata(config_dir().join(f)).ok().and_then(|m| Some((m.modified().ok()?, m.len()))))
             .to_vec()
@@ -75,7 +78,7 @@ pub struct Cached {
     header: String,
     at: Instant,
     expires_on: i64,
-    stamp: Vec<Option<(SystemTime, u64)>>,
+    stamp: Stamp,
 }
 
 pub type Secret = Arc<dyn Fn() -> Option<String> + Send + Sync>;
@@ -111,12 +114,20 @@ impl Credentials {
                 *cached = None;
                 let token = source.token().await?;
                 let header = format!("Bearer {}", token.value);
-                if let (Some(expires_on), false) = (token.expires_on, fresh) {
+                if let Some(expires_on) = token.expires_on {
                     // Asking the CLI can itself rewrite its files, so look again.
                     *cached = Some(Cached { header: header.clone(), at: Instant::now(), expires_on, stamp: source.stamp() });
                 }
                 Ok(header)
             }
+        }
+    }
+
+    /// Changes when a different person may be signed in.
+    pub fn stamp(&self) -> Stamp {
+        match self {
+            Self::Pat(_) => vec![],
+            Self::Cli { source, .. } => source.stamp(),
         }
     }
 

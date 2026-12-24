@@ -1,5 +1,5 @@
 //! HTTP for one organization: one retry after a stale sign-in, rate limits, and no retry for writes.
-use crate::auth::Credentials;
+use crate::auth::{Credentials, Stamp};
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use reqwest::{header, Method, StatusCode};
 use serde_json::Value;
@@ -69,6 +69,10 @@ impl Client {
             .build()
             .expect("the HTTP client has valid settings");
         Self { http, credentials, tenant, slots: Semaphore::new(4), not_before: Mutex::default(), log }
+    }
+
+    pub fn stamp(&self) -> Stamp {
+        self.credentials.stamp()
     }
 
     pub async fn fresh_header(&self) -> Result<String, String> {

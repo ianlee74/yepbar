@@ -5,7 +5,7 @@ mod client;
 mod map;
 
 use async_trait::async_trait;
-use auth::{AzCli, Credentials, Secret};
+use auth::{AzCli, Credentials, Secret, Stamp};
 use client::{enc, Client};
 use futures::future::{join3, join_all};
 use map::Groups;
@@ -83,7 +83,7 @@ pub struct AzureDevOps {
     org: String,
     hosts: Hosts,
     client: Client,
-    identity: Mutex<Option<(Instant, Identity)>>,
+    identity: Mutex<Option<(Instant, Stamp, Identity)>>,
     projects: Mutex<HashMap<String, String>>,
     places: Cache<Place>,
     checks: Cache<Vec<Check>>,
@@ -128,9 +128,10 @@ impl AzureDevOps {
 
     /// Who I am and which groups I'm in. `header` reads both anew with that sign-in.
     async fn identity(&self, header: Option<&str>) -> ReadResult<Identity> {
+        let stamp = self.client.stamp();
         if header.is_none() {
-            if let Some((at, i)) = self.identity.lock().unwrap().as_ref() {
-                if at.elapsed() < FIVE_MINUTES {
+            if let Some((at, s, i)) = self.identity.lock().unwrap().as_ref() {
+                if at.elapsed() < FIVE_MINUTES && *s == stamp {
                     return Ok(i.clone());
                 }
             }
@@ -144,7 +145,7 @@ impl AzureDevOps {
         let groups = self.groups(&map::descriptor(&user["descriptor"]), header).await;
         let found = Identity { me: Me { id, name: map::text(user, "providerDisplayName") }, groups_known: groups.is_ok(), groups: groups.unwrap_or_default() };
         if found.groups_known {
-            *self.identity.lock().unwrap() = Some((Instant::now(), found.clone()));
+            *self.identity.lock().unwrap() = Some((Instant::now(), stamp, found.clone()));
         }
         Ok(found)
     }
