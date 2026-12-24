@@ -438,7 +438,7 @@ Each line is at least one automated test unless marked *manual*. Ticked lines pa
 - [ ] *Manual:* toast, both buttons, badge, overlay, click with the app closed, Explorer restart, sleep and resume, 150% scaling, multiple monitors, light and dark, screen reader
 
 **Secrets**
-- [x] A fake token appears in no log, settings file, error text or URL after a full run of the suite
+- [ ] A fake token appears in no log, settings file, error text or URL after a full run of the suite. *Log, errors and URLs are tested. The settings file has no field for a token, but typing one into the installed app is untested*
 - [x] A PR title containing HTML or script is shown as text
 - [x] The interface can't reach the network or read a stored secret
 

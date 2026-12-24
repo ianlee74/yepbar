@@ -108,6 +108,12 @@ Test-That 'no reason, no rejection' ((Wait-Log 'A reason is required') -and @(Ge
 Set-Mark; Send-App 'confirm', 'NotToday'
 Test-That 'with a reason it is sent once' ((Wait-Log 'action RejectGate .*-> done') -and @(Get-Writes).Count -eq 2)
 
+Set-Mark; Send-App 'autostart'
+Test-That 'starting at sign-in can be turned on' (Wait-Log 'test autostart true on=Some\(true\)')
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$starts = { @((Get-ItemProperty $run).PSObject.Properties | Where-Object Value -like "*$exe*") }
+Test-That 'Windows will start it quietly' ((& $starts).Count -eq 1 -and (& $starts)[0].Value -match '--at-sign-in')
+
 $all = Get-Content $log -Raw
 Test-That 'the log holds no token, title or reason' ($all -notmatch 'test-only|Basic |Title 1|NotToday')
 
@@ -116,7 +122,7 @@ else {
   Send-App 'quit'; Start-Sleep 1
   Set-Content (Join-Path $temp 'yepbar-test-stop.txt') 'stop'
   Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait
-  Test-That 'uninstalling removes what it registered' (-not (Test-Path "HKCU:\Software\Classes\CLSID\$clsid") -and -not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$id") -and -not (Test-Path $exe))
+  Test-That 'uninstalling removes what it registered' (-not (Test-Path "HKCU:\Software\Classes\CLSID\$clsid") -and -not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$id") -and -not (Test-Path $exe) -and (& $starts).Count -eq 0)
   Remove-Item $dir -Recurse -Force -ErrorAction Ignore
   $data | Where-Object { Test-Path $_ } | ForEach-Object { Remove-Item $_ -Recurse -Force }
 }

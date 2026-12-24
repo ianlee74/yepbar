@@ -1,4 +1,4 @@
-; A virus scan can hold the program file for a moment after the app closes. Tauri's check then reports that it has
+; Something else, probably a virus scan, can hold the program file for a moment after the app closes. Tauri's check then reports that it has
 ; no permission to close the app, and a silent install, uninstall or update gives up. So wait up to 5 seconds first.
 !macro WAIT_FOR_SCANNERS
   !define WaitID ${__LINE__}

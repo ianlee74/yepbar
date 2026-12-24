@@ -302,6 +302,11 @@ pub fn test_command(app: &AppHandle, args: &[String]) -> bool {
         Some("open") => windows_ui::open_panel(app),
         Some("hide") => windows_ui::hide_panel(app),
         Some("quit") => app.exit(0),
+        Some("autostart") => {
+            use tauri_plugin_autostart::ManagerExt;
+            let auto = app.autolaunch();
+            desk.log.line(&format!("test autostart {:?} on={:?}", auto.enable().is_ok(), auto.is_enabled().ok()));
+        }
         Some("refresh") => desk.service().refresh(),
         Some("confirm") => {
             let (service, comment) = (desk.service().clone(), args.get(at + 2).cloned().unwrap_or_default());

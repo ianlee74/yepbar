@@ -15,6 +15,8 @@ The labels `release:major`, `release:minor`, `release:patch` and `release:none` 
 
 When the build passes, **Publish Yepbar** checks that it still matches `main`, checks the installer against its signature file and checksum, commits the version, and publishes the release with generated notes. Installed copies look for `latest.json` in the latest release.
 
+Pushing a tag such as `v1.2.3` by hand builds that version and leaves it as a draft release. Routine releases don't need this.
+
 **The first release is by hand.** Until one is published, pushes to `main` release nothing. Running **Release now** makes 0.1.0.
 
 ## Set up once
