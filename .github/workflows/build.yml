@@ -41,11 +41,13 @@ jobs:
       - run: cargo test --workspace --locked
       - name: Package without signing
         if: ${{ !inputs.release }}
+        shell: bash # PowerShell drops the --
         run: |
           pnpm --dir app tauri build -- --locked
           node scripts/package.mjs
       - name: Package and sign the update
         if: ${{ inputs.release }}
+        shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
