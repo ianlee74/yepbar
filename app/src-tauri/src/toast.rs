@@ -17,9 +17,12 @@ use windows::{
     UI::Notifications::{ToastNotification, ToastNotificationManager},
 };
 
-pub const AUMID: &str = "io.github.ianlee74.yepbar";
-const CLSID: GUID = GUID::from_u128(0x0c5d2c0b_8e0d_4c2c_9b0a_6d5b8c1f7e42);
-const CLSID_TEXT: &str = "{0C5D2C0B-8E0D-4C2C-9B0A-6D5B8C1F7E42}";
+// The test copy has its own identity, so testing never touches an installed Yepbar. `windows/hooks*.nsh` repeats these.
+pub const AUMID: &str = if TEST { "io.github.ianlee74.yepbar.test" } else { "io.github.ianlee74.yepbar" };
+pub const NAME: &str = if TEST { "Yepbar Test" } else { "Yepbar" };
+const CLSID: GUID = GUID::from_u128(if TEST { 0x0c5d2c0b_8e0d_4c2c_9b0a_6d5b8c1f7e43 } else { 0x0c5d2c0b_8e0d_4c2c_9b0a_6d5b8c1f7e42 });
+const CLSID_TEXT: &str = if TEST { "{0C5D2C0B-8E0D-4C2C-9B0A-6D5B8C1F7E43}" } else { "{0C5D2C0B-8E0D-4C2C-9B0A-6D5B8C1F7E42}" };
+const TEST: bool = cfg!(feature = "test-server");
 pub const ACTIVATED_FLAG: &str = "-ToastActivated";
 const GROUP: &str = "waiting";
 
@@ -62,7 +65,7 @@ fn set_reg(key: &str, name: &str, value: &str) -> Result<()> {
 /// Tells Windows who we are and how to start us. Repeated at each start, so moving the app repairs it.
 pub fn register(exe: &std::path::Path) -> Result<()> {
     let app = format!("Software\\Classes\\AppUserModelId\\{AUMID}");
-    set_reg(&app, "DisplayName", "Yepbar")?;
+    set_reg(&app, "DisplayName", NAME)?;
     set_reg(&app, "CustomActivator", CLSID_TEXT)?;
     let server = format!("Software\\Classes\\CLSID\\{CLSID_TEXT}\\LocalServer32");
     set_reg(&server, "", &format!("\"{}\" {ACTIVATED_FLAG}", exe.display()))?;

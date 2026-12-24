@@ -1,0 +1,66 @@
+name: Publish Yepbar
+on:
+  workflow_run:
+    workflows: ["Release now"]
+    branches: [main]
+    types: [completed]
+
+# Publishing is separate from the wait and build, which can be cancelled.
+concurrency:
+  group: yepbar-publication
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      # With the secret RELEASE_DEPLOY_KEY (a write deploy key that main's ruleset lets bypass),
+      # the version commit is pushed with it. Otherwise it uses the Actions token.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the candidate
+        id: candidate
+        run: node scripts/release-check.mjs
+      - uses: actions/download-artifact@v8
+        if: steps.candidate.outputs.version != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: Yepbar-windows-latest-${{ steps.candidate.outputs.version }}
+          path: packages
+      - name: Commit the tested version and publish the installer
+        if: steps.candidate.outputs.version != ''
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse HEAD)" != "$SOURCE_SHA" || "$(git ls-remote origin refs/heads/main | cut -f1)" != "$SOURCE_SHA" ]]; then
+            echo "A newer main revision superseded this candidate."
+            exit 0
+          fi
+          node scripts/release-check.mjs assets
+          node scripts/set-version.mjs "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): v$VERSION"
+            git push origin HEAD:main
+          fi
+          gh release create "v$VERSION" packages/* --target "$(git rev-parse HEAD)" \
+            --title "Yepbar $VERSION" --generate-notes

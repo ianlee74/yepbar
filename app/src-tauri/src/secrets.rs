@@ -2,7 +2,7 @@
 use keyring::{Entry, Error};
 
 fn entry(account: &str) -> Result<Entry, String> {
-    Entry::new("Yepbar", account).map_err(|_| "Windows Credential Manager isn't available.".to_string())
+    Entry::new(crate::toast::NAME, account).map_err(|_| "Windows Credential Manager isn't available.".to_string())
 }
 
 pub fn read(account: &str) -> Option<String> {

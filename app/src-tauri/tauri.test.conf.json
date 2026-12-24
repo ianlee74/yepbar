@@ -1,0 +1,14 @@
+{
+  "productName": "Yepbar Test",
+  "identifier": "io.github.ianlee74.yepbar.test",
+  "build": {
+    "beforeBuildCommand": ""
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks-test.nsh"
+      }
+    }
+  }
+}

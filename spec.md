@@ -1,6 +1,6 @@
 # Yepbar: v1 specification
 
-**Status:** draft for review, 2026-12-24. A prototype exists in `prototype/`.
+**Status:** draft for review, 2026-12-24.
 **Name:** Yepbar, logo in `branding/`; "the app" below. **License:** MIT, once ownership is confirmed (section 15).
 **Companion file:** [azure-devops.md](azure-devops.md) holds the exact Azure DevOps requests and the test server fixture.
 

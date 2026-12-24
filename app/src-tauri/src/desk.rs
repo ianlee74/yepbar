@@ -139,6 +139,13 @@ impl Host for Shell {
 
     fn event(&self, event: Event) {
         let log = self.0.state::<Desk>().log.clone();
+        // Kinds and counts only, never what they say.
+        log.line(&match &event {
+            Event::Notices(n) => format!("notify items={}", n.len()),
+            Event::Summary(_) => "notify summary".into(),
+            Event::Withdraw(k) => format!("withdraw items={}", k.len()),
+            Event::SignedOut { .. } => "notify signed-out".into(),
+        });
         if let Event::Notices(list) = &event {
             if list.iter().any(|n| n.kind == NoticeKind::Approval) {
                 windows_ui::flash(&self.0);
