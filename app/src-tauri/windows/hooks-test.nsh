@@ -1,3 +1,5 @@
+!include "${__FILEDIR__}\wait.nsh"
+
 ; The app registers these at startup so Windows can start it from a notification button.
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
