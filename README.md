@@ -38,4 +38,4 @@ Uninstalling leaves these in place unless you tick the box to delete them. Remov
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), the [specification](spec.md), the [Azure DevOps notes](azure-devops.md) and [how releases work](docs/releasing.md).
 
-The license is meant to be MIT and will be added before the first release.
+[MIT licensed](LICENSE).

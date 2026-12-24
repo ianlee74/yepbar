@@ -1,7 +1,7 @@
 # Yepbar: v1 specification
 
 **Status:** built on 2026-12-24, not released. Not yet tried on a real organization.
-**Name:** Yepbar, logo in `branding/`; "the app" below. **License:** MIT, once ownership is confirmed (section 15).
+**Name:** Yepbar, logo in `branding/`; "the app" below. **License:** MIT.
 **Companion file:** [azure-devops.md](azure-devops.md) holds the exact Azure DevOps requests and the test server fixture.
 
 ## 1. Overview
@@ -444,7 +444,7 @@ Each line is at least one automated test unless marked *manual*. Ticked lines pa
 
 ## 15. Needed from you
 
-1. **Ownership.** The original brief describes a panel in an internal dashboard. Confirm you're free to release this under MIT before anything is published.
+1. **Ownership.** *Confirmed on 2026-12-24.*
 2. **A test organization** in Azure DevOps for reads, ideally with a team reviewer and an approval that has several approvers.
 3. **Trademark check** for Yepbar before launch. The searches so far were inconclusive.
-4. **Code signing,** a paid certificate or service. Decide by milestone 7.
+4. **Code signing.** *Decided on 2026-12-24: not for now.*

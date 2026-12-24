@@ -29,7 +29,7 @@
   "plugins": {
     "updater": {
       "endpoints": ["https://github.com/ianlee74/yepbar/releases/latest/download/latest.json"],
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENGNEYyNkJFQkRBQTA1ODAKUldTQUJhcTl2aVpQejVEenZmOExKRkpSMkdPMG1vb0FTUXV4SlpaNUJaWlhqSEMvSE9xVm8zSTMK",
       "windows": { "installMode": "passive" }
     }
   }

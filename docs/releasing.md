@@ -21,7 +21,7 @@ Pushing a tag such as `v1.2.3` by hand builds that version and leaves it as a dr
 
 ## Set up once
 
-1. **Update key.** Updates must be signed, and a copy that has the old public key can never accept a new one. Make the key, then keep the private file and its password somewhere safe outside this repository.
+1. **Update key.** *Done on 2026-12-24.* Updates must be signed, and a copy that has the old public key can never accept a new one. Make the key, then keep the private file and its password somewhere safe outside this repository.
 
    ```powershell
    pnpm --dir app tauri signer generate -w "$HOME\.tauri\yepbar.key"
