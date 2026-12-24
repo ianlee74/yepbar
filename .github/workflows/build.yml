@@ -35,7 +35,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: node scripts/set-version.mjs "$VERSION"
         shell: bash
-      - run: node --test tests/release.test.mjs
+      - run: node --test "tests/*.test.mjs"
       - run: pnpm --dir ui test
       - run: pnpm --dir ui build
       - run: cargo test --workspace --locked

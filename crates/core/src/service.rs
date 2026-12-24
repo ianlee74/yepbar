@@ -1,6 +1,6 @@
 //! Runs the passes and the actions. One task per account, so a slow one can't hold up another.
 use crate::{
-    engine::{Engine, Event, Saved, in_words},
+    engine::{Confirmed, Engine, Event, Saved, in_words},
     log::Log,
     model::Action,
     now_ms,
@@ -204,16 +204,7 @@ impl Service {
         let me = self.clone();
         // Its own task: closing the panel must not cut a write short.
         tokio::spawn(async move {
-            let work = async {
-                if c.expired {
-                    match provider.prepare(&c.target).await {
-                        Ok(plan) if plan == c.plan => {}
-                        Ok(plan) => return Outcome::Changed(plan),
-                        Err(e) => return Outcome::Refused(e),
-                    }
-                }
-                provider.execute(&c.target, &c.plan, &comment).await
-            };
+            let work = carry_out(&*provider, &c, &comment);
             let outcome = tokio::time::timeout(ACTION_TIMEOUT, work).await.unwrap_or_else(|_| Outcome::Unknown("it took too long".into()));
             me.log.line(&format!("action {:?} item {} -> {}", c.target.action, c.target.id, outcome_name(&outcome)));
             me.engine().finish(&c, outcome, now_ms());
@@ -306,4 +297,16 @@ impl Drop for Service {
     fn drop(&mut self) {
         self.workers.get_mut().unwrap_or_else(|e| e.into_inner()).values().for_each(|w| w.task.abort());
     }
+}
+
+/// Sends one write. A confirmation that sat too long is checked again first, and asked again if the result changed.
+pub async fn carry_out(provider: &dyn Provider, c: &Confirmed, comment: &str) -> Outcome {
+    if c.expired {
+        match provider.prepare(&c.target).await {
+            Ok(plan) if plan == c.plan => {}
+            Ok(plan) => return Outcome::Changed(plan),
+            Err(e) => return Outcome::Refused(e),
+        }
+    }
+    provider.execute(&c.target, &c.plan, comment).await
 }

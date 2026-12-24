@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 use tokio::time::{advance, sleep};
-use yepbar_core::{engine::Event, log::Log, model::*, provider::*, service::*, settings::*};
+use yepbar_core::{engine::{Confirmed, Event}, log::Log, model::*, provider::*, service::*, settings::*};
 
 #[derive(Default)]
 struct Fake {
@@ -19,6 +19,7 @@ struct Fake {
     fail: Mutex<Option<ReadError>>,
     outcome: Mutex<Option<Outcome>>,
     hang: Mutex<bool>,
+    plan: Mutex<Option<Result<Plan, String>>>,
 }
 #[async_trait]
 impl Provider for Fake {
@@ -54,7 +55,7 @@ impl Provider for Fake {
         DetailRead::default()
     }
     async fn prepare(&self, _: &Target) -> Result<Plan, String> {
-        Ok(Plan::default())
+        self.plan.lock().unwrap().clone().unwrap_or(Ok(Plan::default()))
     }
     async fn execute(&self, _: &Target, _: &Plan, _: &str) -> Outcome {
         self.writes.fetch_add(1, SeqCst);
@@ -159,4 +160,28 @@ async fn after_an_action_it_reads_again_soon() {
     s.confirm(&s.snapshot().dialog.unwrap().id, "").await.unwrap();
     go(6_000).await;
     assert_eq!(fake.watches.load(SeqCst), 4);
+}
+
+#[tokio::test]
+async fn an_old_confirmation_is_checked_again_before_anything_is_sent() {
+    let fake = Fake::default();
+    let mut c = Confirmed {
+        account: "a1".into(),
+        target: Target { action: Action::CompletePr, project_id: Default::default(), repo_id: Default::default(), id: Default::default(), run_id: Default::default(), rules: Default::default() },
+        plan: Plan::default(),
+        key: "k".into(),
+        hold: "k".into(),
+        expired: true,
+    };
+    let other = Plan { deletes_source: true, ..Plan::default() };
+    *fake.plan.lock().unwrap() = Some(Ok(other.clone()));
+    assert_eq!(carry_out(&fake, &c, "").await, Outcome::Changed(other));
+    *fake.plan.lock().unwrap() = Some(Err("gone".into()));
+    assert_eq!(carry_out(&fake, &c, "").await, Outcome::Refused("gone".into()));
+    assert_eq!(fake.writes.load(SeqCst), 0);
+    *fake.plan.lock().unwrap() = None;
+    assert_eq!(carry_out(&fake, &c, "").await, Outcome::Done);
+    c.expired = false;
+    assert_eq!(carry_out(&fake, &c, "").await, Outcome::Done);
+    assert_eq!(fake.writes.load(SeqCst), 2);
 }
