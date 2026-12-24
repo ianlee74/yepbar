@@ -1,0 +1,9 @@
+node_modules/
+target/
+dist/
+gen/schemas/
+*.log
+.env*
+*.key
+*.pfx
+.claude/settings.local.json
