@@ -17,7 +17,7 @@ A small desktop app that lives in the Windows notification area. It tells you at
 5. Several accounts and many repositories at once, in one combined list.
 6. Azure DevOps Services on Windows 11, installed, signed and self-updating.
 
-**Designed for, not built in v1:** GitHub, and macOS.
+**Designed for, not built in v1:** GitHub. macOS came after v1; what differs there is in the README.
 
 **Out of scope:** Azure DevOps Server, classic Release approvals, manual-validation tasks, setting auto-complete, commenting on threads, and any vote other than Approve.
 
@@ -330,7 +330,7 @@ Tauri's own plugin documents notification buttons as mobile only, so this needs 
 **Azure DevOps:** use the Azure CLI when it is present and signed in, otherwise a personal access token (PAT) for each organization. Each account can name a tenant, because an organization may not belong to the CLI's active one.
 
 - Tokens stay in Rust. The interface can submit a new PAT but never read one back.
-- PATs are kept in Windows Credential Manager (Keychain on macOS later), never in the settings file.
+- PATs are kept in Windows Credential Manager (Keychain on macOS), never in the settings file.
 - A token never appears in a log, URL, error message or notification.
 - Read-only accounts work without write scopes and hide the action buttons.
 

@@ -4,7 +4,7 @@
 
 # Yepbar
 
-**Know the moment an Azure DevOps pull request or pipeline approval is waiting on you, and say yep from the Windows taskbar.**
+**Know the moment an Azure DevOps pull request or pipeline approval is waiting on you, and say yep from the Windows taskbar or the Mac menu bar.**
 
 [![Latest release](https://img.shields.io/github/v/release/ianlee74/yepbar?label=release&color=ffb21f)](https://github.com/ianlee74/yepbar/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-4cc6ff)](LICENSE)
@@ -22,7 +22,7 @@
 
 ## What it does
 
-- **Tells you at once.** A count on the taskbar icon, and Windows notifications with buttons. Each item notifies once, not on every check.
+- **Tells you at once.** A count on the taskbar or menu bar icon, and notifications with buttons. Each item notifies once, not on every check.
 - **Shows one list** across organizations, projects and repositories, with what waits on you first.
 - **Lets you act from there.** Approve or complete a PR; approve or reject a pipeline approval.
 - **Never acts by accident.** Each action asks first, checks Azure DevOps again, then sends one request. It never bypasses a branch policy.
@@ -30,7 +30,9 @@
 
 ## Install
 
-You need Windows 11 and an Azure DevOps Services organization (`dev.azure.com`).
+You need an Azure DevOps Services organization (`dev.azure.com`), and Windows 11 or macOS 12 or later.
+
+### Windows
 
 1. Download `Yepbar-Setup-<version>.exe` from [Releases](https://github.com/ianlee74/yepbar/releases) and run it. It doesn't need administrator rights.
 2. The installer isn't code-signed yet, so SmartScreen may warn you. To check the file first, compare this with `SHA256SUMS.txt` from the same release:
@@ -42,11 +44,17 @@ You need Windows 11 and an Azure DevOps Services organization (`dev.azure.com`).
 3. Follow the setup steps: choose an organization, sign in, and pick the projects to watch.
 4. Windows hides new icons behind the **^** on the taskbar. Drag Yepbar's tick out to keep the count in sight.
 
+### Mac
+
+1. Download `Yepbar-<version>-mac.dmg` from [Releases](https://github.com/ianlee74/yepbar/releases), open it, and drag Yepbar to Applications. One download covers Apple silicon and Intel. It joins a release up to a day after the Windows installer, and releases before it have none.
+2. Open Yepbar, allow its notifications, and follow the setup steps. Its tick is in the menu bar.
+3. To keep approval notifications on screen until you answer, choose the persistent style for Yepbar in System Settings, under Notifications.
+
 Yepbar updates itself when you say so. Updates install only if they are signed with the project's key.
 
 ## Signing in
 
-Yepbar uses the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli-windows) (`az login`) or an access token per organization. Tokens stay in Windows Credential Manager. They never go into the settings file or the log.
+Yepbar uses the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (`az login`) or an access token per organization. Tokens stay in Windows Credential Manager or the Mac's Keychain. They never go into the settings file or the log.
 
 | Access token scope | To read and act | Read-only account |
 |---|---|---|
@@ -63,27 +71,29 @@ Yepbar uses the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-
 | `app.vssps.visualstudio.com` | Listing your organizations when you add an account, if the Azure CLI is signed in |
 | `github.com` and its download hosts | Update checks and updates. You can turn checks off |
 
-If you sign in with the Azure CLI, that program contacts Microsoft itself. The installer downloads Microsoft's WebView2 if Windows doesn't have it.
+If you sign in with the Azure CLI, that program contacts Microsoft itself. The Windows installer downloads Microsoft's WebView2 if Windows doesn't have it.
 
 ## Where things are kept
 
-| What | Where |
+| What | On Windows |
 |---|---|
 | Settings | `%APPDATA%\io.github.ianlee74.yepbar\settings.json` |
 | What has been notified, and unfinished actions | `%LOCALAPPDATA%\io.github.ianlee74.yepbar\state.json` |
 | Log: times, addresses without queries, result codes | `%LOCALAPPDATA%\io.github.ianlee74.yepbar\logs` |
 
-Uninstalling leaves these in place unless you tick the box to delete them. Remove your accounts in Settings first if you also want their saved tokens gone.
+On a Mac, the settings and state are in `~/Library/Application Support/io.github.ianlee74.yepbar`, and the log is in `~/Library/Logs/io.github.ianlee74.yepbar`.
+
+Uninstalling on Windows leaves these in place unless you tick the box to delete them. On a Mac, delete them yourself. Remove your accounts in Settings first if you also want their saved tokens gone.
 
 ## What it doesn't do
 
 - Azure DevOps Server, classic Release approvals and manual-validation tasks aren't supported.
 - It doesn't comment on threads, set auto-complete, or cast any PR vote other than Approve.
-- There is no GitHub or macOS version yet. The core is built so that either can be added.
+- It doesn't watch GitHub yet. The core is built so that it can be added.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. To run it from source you need [Rust](https://rustup.rs) with the C++ build tools, Node 24 or newer, and pnpm:
+Bug reports, ideas and pull requests are welcome. To run it from source you need [Rust](https://rustup.rs) with the C++ build tools (on a Mac, the Xcode command line tools), Node 24 or newer, and pnpm:
 
 ```powershell
 git clone https://github.com/ianlee74/yepbar

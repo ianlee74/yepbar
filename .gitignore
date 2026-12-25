@@ -2,7 +2,7 @@ node_modules/
 target/
 dist/
 mac-test/
-gen/schemas/
+/app/src-tauri/gen/schemas/
 *.log
 .env*
 *.key

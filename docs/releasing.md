@@ -21,11 +21,14 @@ Pushing a tag such as `v1.2.3` by hand builds that version and leaves it as a dr
 
 ## Mac
 
-Mac work never runs on a pull request or holds up a Windows release. **Nightly Mac** runs once a night, and only if `main` changed in the past day. You can also run it by hand.
+Mac work never runs on a pull request or holds up a Windows release.
 
-There is no Mac app yet, so for now it tests the parts a Mac version would share. When there is one, its nightly build belongs in that workflow.
+- **Nightly Mac** runs once a night, and only if `main` changed in the past day. It runs every test on a Mac, tries the app against the imitation of Azure DevOps, and builds an unsigned package. You can also run it by hand, on any branch. Its screenshots and package are in the run's artifacts.
+- **Release Mac** runs once a day. If the latest release has no Mac app, it builds one from that release's tag, signs and notarizes it, and adds the `.dmg`, the update file and `latest-mac.json`. Run it by hand to skip the wait. Without the Apple secrets below it does nothing, because macOS blocks an app that isn't notarized.
 
-The website shows "Download for Mac" as coming soon until a published release (not a draft or prerelease) has a `.dmg` file. **Site** checks after each release and once a day, then turns it into a download link.
+Installed Macs look for `latest-mac.json` in the latest release, so they see an update once **Release Mac** has added it.
+
+The website shows "Download for Mac" as coming soon until a published release (not a draft or prerelease) has a `.dmg` file. **Site** checks after each release, after **Release Mac**, and once a day, then turns it into a download link.
 
 ## Set up once
 
@@ -48,6 +51,15 @@ The website shows "Download for Mac" as coming soon until a published release (n
 2. **Deploy key**, if `main` is protected. A write deploy key in the secret `RELEASE_DEPLOY_KEY` pushes the version commit, and the ruleset must let deploy keys bypass it. Without the secret, the Actions token is used.
 3. **A public repository.** Installed copies can't read releases from a private one.
 4. **Windows code signing** is separate and not set up. Until it is, SmartScreen warns people who download the installer.
+5. **Apple signing**, for the Mac app. The names match JobTracker's, and so can the values: a Developer ID certificate and a notarization key belong to the Apple account, not to one app. [JobTracker's guide](https://github.com/ianlee74/JobTracker/blob/main/docs/mac-signing.md) says how to make them. GitHub never shows a saved secret again, so use the originals.
+
+   | Secret | Value |
+   |---|---|
+   | `MAC_CERTIFICATE_P12_BASE64` | The Developer ID Application certificate with its key, as `.p12`, in base64 |
+   | `MAC_CERTIFICATE_PASSWORD` | The password of the `.p12` |
+   | `APPLE_API_KEY_P8_BASE64` | The App Store Connect key, `AuthKey_<KEYID>.p8`, in base64 |
+   | `APPLE_API_KEY_ID` | Its key ID |
+   | `APPLE_API_ISSUER` | The issuer ID |
 
 ## winget
 
