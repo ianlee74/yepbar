@@ -73,7 +73,8 @@ button.title:hover { text-decoration: underline; }
 }
 
 dialog { width: min(350px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; }
-dialog[open] { display: grid; gap: 10px; }
+/* Safari's engine, which Macs use, would stretch it to the window and spread the rows out. */
+dialog[open] { display: grid; gap: 10px; height: max-content; align-content: start; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { font-size: 15px; overflow-wrap: anywhere; }
 .subtitle, .instructions { overflow-wrap: anywhere; } .instructions { white-space: pre-line; max-height: 140px; overflow: auto; color: var(--soft); }

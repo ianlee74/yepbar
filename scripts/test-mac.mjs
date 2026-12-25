@@ -10,11 +10,12 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const id = "io.github.ianlee74.yepbar.test";
 const target = process.env.CARGO_TARGET_DIR ?? "target";
-const exe = join(target, "debug/bundle/macos/Yepbar Test.app/Contents/MacOS/yepbar");
+const bundle = resolve(target, "debug/bundle/macos/Yepbar Test.app");
+const exe = join(bundle, "Contents/MacOS/yepbar");
 const data = join(homedir(), "Library/Application Support", id);
 const log = join(homedir(), "Library/Logs", id, "yepbar.log");
 const writes = join(tmpdir(), "yepbar-test-writes.txt");
@@ -50,8 +51,10 @@ const settings = (dock) => writeFileSync(join(data, "settings.json"), JSON.strin
 settings(false);
 const server = spawn(join(target, "debug/examples/fake-server"), { stdio: ["ignore", "pipe", "inherit"] });
 await new Promise((r) => server.stdout.once("data", r));
-const start = () => spawn(exe, ["--at-sign-in"], { stdio: "inherit" });
-let app = start();
+// The way macOS starts apps. Started as a plain program, it counts as part of the terminal.
+const start = () => execFileSync("open", ["-n", "--stderr", resolve("mac-test/stderr.txt"), bundle, "--args", "--at-sign-in"]);
+const running = () => { try { execFileSync("pgrep", ["-f", exe]); return true; } catch { return false; } };
+start();
 
 try {
   that("listens for notification clicks", await seen(/notifications registered=Ok\(\(\)\) listening=Ok\(\(\)\)/, 30));
@@ -63,6 +66,7 @@ try {
   setMark(); send("notify");
   that("macOS answers about a notification", await seen(/test notify/));
   console.log("      " + (/test notify .*/.exec(since())?.[0] ?? "no answer"));
+  await wait(1000); shot("1b-notification");
 
   setMark(); send("open");
   that("the panel opens", await seen(/panel open reused=false/));
@@ -92,12 +96,12 @@ try {
   that("macOS will start it quietly", mine.length === 1 && readFileSync(join(agents, mine[0]), "utf8").includes("--at-sign-in"));
   mine.forEach((f) => rmSync(join(agents, f)));
 
-  const gone = new Promise((r) => app.once("exit", r));
   send("quit");
-  that("quits", await Promise.race([gone.then(() => true), wait(5000).then(() => false)]));
+  for (let i = 0; i < 25 && running(); i++) await wait(200);
+  that("quits", !running());
 
   settings(true);
-  setMark(); app = start();
+  setMark(); start();
   that("starts again with a Dock icon", await seen(/tray face=2 .*ok=true/, 30));
   send("open"); await seen(/panel open/); await wait(1500); shot("5-dock");
   that("nothing is notified twice after a restart", !/notify (items|summary)/.test(since()));
@@ -105,7 +109,8 @@ try {
 } catch (e) {
   that(`runs to the end: ${e.message}`, false);
 } finally {
-  app.kill();
+  if (running()) execFileSync("pkill", ["-f", exe]);
+  if (existsSync("mac-test/stderr.txt")) console.log("----- stderr\n" + readFileSync("mac-test/stderr.txt", "utf8"));
   server.kill();
 }
 if (failed) console.log("----- log\n" + all());

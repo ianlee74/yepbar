@@ -62,8 +62,13 @@ pub fn listen(clicks: Sender<String>, ready: Sender<Result<(), String>>) {
         center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         // The center doesn't keep it alive.
         std::mem::forget(delegate);
+        // The badge is the count on the Dock icon, which macOS also hides without this.
+        let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge;
         // Asks the person once. A refusal shows up as an error when something is sent.
-        center.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &RcBlock::new(|_: Bool, _: *mut NSError| {}));
+        center.requestAuthorizationWithOptions_completionHandler(options, &RcBlock::new(|_allowed: Bool, _error: *mut NSError| {
+            #[cfg(feature = "test-server")]
+            eprintln!("notifications allowed={} error={:?}", _allowed.as_bool(), unsafe { _error.as_ref() }.map(|e| e.localizedDescription().to_string()));
+        }));
     }));
 }
 
