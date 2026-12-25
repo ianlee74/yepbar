@@ -5686,7 +5686,7 @@ dependencies = [
 
 [[package]]
 name = "yepbar"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5709,7 +5709,7 @@ dependencies = [
 
 [[package]]
 name = "yepbar-azure-devops"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -5725,7 +5725,7 @@ dependencies = [
 
 [[package]]
 name = "yepbar-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "regex",
