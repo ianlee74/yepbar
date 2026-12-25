@@ -23,7 +23,7 @@ Pushing a tag such as `v1.2.3` by hand builds that version and leaves it as a dr
 
 Mac work never runs on a pull request or holds up a Windows release.
 
-- **Nightly Mac** runs once a night, and only if `main` changed in the past day. It runs every test on a Mac, tries the app against the imitation of Azure DevOps, and builds an unsigned package. You can also run it by hand, on any branch. Its screenshots and package are in the run's artifacts.
+- **Nightly Mac** runs once a night, and only if `main` changed in the past day. It runs every test on a Mac, tries the app against the imitation of Azure DevOps, and builds an unsigned package. You can also run it by hand, on any branch. Its screenshots and package are in the run's artifacts. Tick **sign** to get a signed and notarized copy to try on a real Mac before a release.
 - **Release Mac** runs once a day. If the latest release has no Mac app, it builds one from that release's tag, signs and notarizes it, and adds the `.dmg`, the update file and `latest-mac.json`. Run it by hand to skip the wait. Without the Apple secrets below it does nothing, because macOS blocks an app that isn't notarized.
 
 Installed Macs look for `latest-mac.json` in the latest release, so they see an update once **Release Mac** has added it.
