@@ -1,7 +1,7 @@
 node_modules/
 target/
 dist/
-gen/schemas/
+/app/src-tauri/gen/schemas/
 *.log
 .env*
 *.key
