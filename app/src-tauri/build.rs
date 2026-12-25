@@ -14,6 +14,14 @@ fn render(svg: &str, px: u32) -> tiny_skia::Pixmap {
     map
 }
 
+/// Adds an empty edge. The Mac's menu bar shows an 18-point icon, and the drawings are made for 16.
+fn padded(map: tiny_skia::Pixmap, px: u32) -> tiny_skia::Pixmap {
+    let mut out = tiny_skia::Pixmap::new(px, px).unwrap();
+    let edge = ((px - map.width()) / 2) as i32;
+    out.draw_pixmap(edge, edge, map.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+    out
+}
+
 fn rgba(map: &tiny_skia::Pixmap) -> Vec<u8> {
     map.pixels().iter().map(|p| p.demultiply()).flat_map(|c| [c.red(), c.green(), c.blue(), c.alpha()]).collect()
 }
@@ -35,6 +43,7 @@ fn badge_only(svg: &str) -> String {
 }
 
 fn main() {
+    let mac = env::var("CARGO_CFG_TARGET_OS").unwrap() == "macos";
     let branding = Path::new("../../branding");
     let out = env::var("OUT_DIR").unwrap();
     println!("cargo:rerun-if-changed=../../branding");
@@ -46,29 +55,31 @@ fn main() {
         fs::write(Path::new(&out).join(&name), data).unwrap();
         writeln!(arms, "({pattern}) => include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")),").unwrap();
     };
-    for taskbar in ["dark", "light"] {
-        for px in [16u32, 20, 24, 32] {
-            // The 16 px drawing has bolder digits, which stay readable at 24 px (150% scaling).
-            let grid = if px <= 24 { 16 } else { 32 };
-            let mut faces: Vec<(String, String)> = (1..=10).map(|n| (n.to_string(), format!("badges/{}-{grid}-{taskbar}-taskbar.svg", badge(n)))).collect();
-            faces.push(("0".into(), format!("yepbar-tray-{taskbar}-taskbar.svg")));
-            faces.push(("signed-out".into(), format!("badges/stopped-{grid}-{taskbar}-taskbar.svg")));
-            faces.push(("unreachable".into(), format!("badges/unknown-{grid}-{taskbar}-taskbar.svg")));
-            for (face, file) in faces {
-                let map = render(&read(file), px);
-                save(format!("{taskbar}-{px}-{face}.rgba"), format!("\"{taskbar}\", {px}, \"{face}\", false"), rgba(&map));
-                save(format!("{taskbar}-{px}-{face}-warn.rgba"), format!("\"{taskbar}\", {px}, \"{face}\", true"), rgba(&with_warning(map, px)));
-            }
+    // Each set of icons: its name, the end of its files' names, and the sizes to draw and to save.
+    let taskbars = [("dark", "dark-taskbar"), ("light", "light-taskbar")].into_iter().flat_map(|(n, f)| [16, 20, 24, 32].map(|px| (n, f, px, px)));
+    let sets: Vec<(&str, &str, u32, u32)> = if mac { vec![("menubar", "menubar-template", 32, 36)] } else { taskbars.collect() };
+    for (name, end, px, saved) in sets {
+        // The 16 px drawing has bolder digits, which stay readable at 24 px (150% scaling).
+        let grid = if px <= 24 { 16 } else { 32 };
+        let mut faces: Vec<(String, String)> = (1..=10).map(|n| (n.to_string(), format!("badges/{}-{grid}-{end}.svg", badge(n)))).collect();
+        faces.push(("0".into(), if mac { "yepbar-menubar-template.svg".into() } else { format!("yepbar-tray-{end}.svg") }));
+        faces.push(("signed-out".into(), format!("badges/stopped-{grid}-{end}.svg")));
+        faces.push(("unreachable".into(), format!("badges/unknown-{grid}-{end}.svg")));
+        for (face, file) in faces {
+            let map = render(&read(file), px);
+            save(format!("{name}-{saved}-{face}.rgba"), format!("\"{name}\", {saved}, \"{face}\", false"), rgba(&padded(map.clone(), saved)));
+            save(format!("{name}-{saved}-{face}-warn.rgba"), format!("\"{name}\", {saved}, \"{face}\", true"), rgba(&padded(with_warning(map, px), saved)));
         }
     }
     let icons = format!("fn tray_rgba(taskbar: &str, px: u32, face: &str, warn: bool) -> &'static [u8] {{ match (taskbar, px, face, warn) {{\n{arms}_ => unreachable!() }} }}\n");
     arms = String::new();
-    for n in 1..=10 {
+    // The Dock draws its own count.
+    for n in if mac { 1..=0 } else { 1..=10 } {
         let name = format!("overlay-{n}.rgba");
         fs::write(Path::new(&out).join(&name), rgba(&render(&badge_only(&read(format!("badges/{}-16-dark-taskbar.svg", badge(n)))), 32))).unwrap();
         writeln!(arms, "{n} => include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")),").unwrap();
     }
-    fs::write(Path::new(&out).join("icons.rs"), format!("{icons}fn overlay_rgba(count: u32) -> &'static [u8] {{ match count {{\n{arms}_ => unreachable!() }} }}\n")).unwrap();
+    fs::write(Path::new(&out).join("icons.rs"), if mac { icons } else { format!("{icons}fn overlay_rgba(count: u32) -> &'static [u8] {{ match count {{\n{arms}_ => unreachable!() }} }}\n") }).unwrap();
 
     // Naming the commands makes each one need a permission, so a window gets only what its capability lists.
     let commands = tauri_build::AppManifest::new().commands(&[

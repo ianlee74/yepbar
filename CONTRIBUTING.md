@@ -2,7 +2,7 @@
 
 ## Set up
 
-Windows 11, [Rust](https://rustup.rs) with the C++ build tools, Node 24 or newer, and pnpm.
+Windows 11 or macOS, [Rust](https://rustup.rs) with the C++ build tools or the Xcode command line tools, Node 24 or newer, and pnpm.
 
 ```powershell
 pnpm install
@@ -17,9 +17,9 @@ To work on the interface alone, run `pnpm --dir ui dev` and open http://localhos
 
 | Folder | Holds |
 |---|---|
-| `crates/core` | Rules, polling, notifications to raise, and action safety. Nothing about Windows or Azure DevOps |
+| `crates/core` | Rules, polling, notifications to raise, and action safety. Nothing about Windows, macOS or Azure DevOps |
 | `crates/azure-devops` | Sign-in, reads and the four writes |
-| `app/src-tauri` | Tray, windows, notifications, secrets |
+| `app/src-tauri` | Tray, windows, notifications, secrets. What differs between Windows and macOS is in `src/toast` and `src/system` |
 | `ui` | Panel, confirm dialog and settings, in React |
 | `site` | The [website](https://ianlee74.github.io/yepbar/), plain HTML. A push to `main` publishes it. Its pictures are the interface with made-up data |
 

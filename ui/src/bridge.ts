@@ -69,6 +69,12 @@ const tauri: Bridge = {
   },
 };
 
+/** Only wording and a few hints differ on a Mac. */
+export const mac = /Macintosh/.test(globalThis.navigator?.userAgent ?? "");
+export const system = mac ? "macOS" : "Windows";
+export const signInLabel = mac ? "Start when I log in" : "Start when I sign in to Windows";
+export const taskbarLabel = mac ? "Also show Yepbar in the Dock" : "Also show a button on the taskbar";
+
 let bridge: Bridge = tauri;
 export const setBridge = (b: Bridge) => void (bridge = b);
 export const call: Bridge["call"] = (command, args) => bridge.call(command, args);

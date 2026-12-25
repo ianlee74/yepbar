@@ -49,6 +49,9 @@ impl TokenSource for AzCli {
         if let Some(t) = tenant {
             cmd.args(["--tenant", t]);
         }
+        // An app started from Finder isn't given the shell's PATH, so add where Homebrew, Microsoft and MacPorts put `az`.
+        #[cfg(target_os = "macos")]
+        cmd.env("PATH", format!("{}:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin", std::env::var("PATH").unwrap_or_default()));
         cmd.stdin(std::process::Stdio::null()).kill_on_drop(true);
         #[cfg(windows)]
         cmd.creation_flags(0x0800_0000); // No console window.

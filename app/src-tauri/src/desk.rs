@@ -1,4 +1,4 @@
-//! The running app's state, and what connects the core to Windows.
+//! The running app's state, and what connects the core to the desktop.
 use crate::{secrets, system::Change, toast, toast::Toast, windows_ui};
 use std::{
     collections::HashMap,
@@ -170,9 +170,7 @@ impl Host for Shell {
             match event {
                 Event::Notices(list) => list.iter().for_each(|n| show(notice(n))),
                 Event::Summary(text) => show(Toast { tag: "summary".into(), title: text, lines: vec![], launch: "panel|".into(), buttons: vec![], stays: false }),
-                Event::Withdraw(keys) => keys.iter().for_each(|k| {
-                    let _ = toast::withdraw(k);
-                }),
+                Event::Withdraw(keys) => keys.iter().for_each(|k| toast::withdraw(k)),
                 Event::SignedOut { account, text } => show(Toast {
                     tag: "signed-out".into(),
                     title: format!("Yepbar is signed out of {account}"),
@@ -256,7 +254,9 @@ pub fn system_changed(app: &AppHandle, change: Change) {
         Change::Locked => desk.service().set_locked(true),
         Change::Unlocked => desk.service().set_locked(false),
         Change::Back => desk.service().refresh(),
+        #[cfg(windows)]
         Change::Look => desk.changed(),
+        #[cfg(windows)]
         Change::Taskbar => windows_ui::redraw(app),
     }
 }
@@ -272,7 +272,7 @@ pub fn run_loops(app: &AppHandle) {
             let _ = handle.emit("changed", ());
             let now = desk.service().engine().health().signed_out;
             if signed_out && !now {
-                toast::off_main(|| drop(toast::withdraw("signed-out")));
+                toast::off_main(|| toast::withdraw("signed-out"));
             }
             signed_out = now;
             // Many changes can arrive together. Draw at most ten times a second.
@@ -317,6 +317,16 @@ pub fn test_command(app: &AppHandle, args: &[String]) -> bool {
         Some("open") => windows_ui::open_panel(app),
         Some("hide") => windows_ui::hide_panel(app),
         Some("quit") => app.exit(0),
+        // A Mac test can't press a notification's button, so it starts from what the button sends.
+        Some("click") => clicked(app, args.get(at + 2).map_or("", String::as_str)),
+        Some("notify") => {
+            let log = desk.log.clone();
+            toast::off_main(move || {
+                let t = Toast { tag: "test".into(), title: "Test".into(), lines: vec!["One".into()], launch: "panel|".into(), buttons: vec![("Open".into(), "panel|".into())], stays: false };
+                log.line(&format!("test notify {:?}", t.show()))
+            });
+        }
+        Some("settings") => windows_ui::open_settings(app),
         Some("autostart") => {
             use tauri_plugin_autostart::ManagerExt;
             let auto = app.autolaunch();

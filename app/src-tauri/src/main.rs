@@ -1,4 +1,4 @@
-//! Yepbar's desktop shell. All rules live in `yepbar-core`; this connects them to Windows.
+//! Yepbar's desktop shell. All rules live in `yepbar-core`; this connects them to Windows and macOS.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod commands;
 mod desk;
@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-/// Added by Windows when it starts the app at sign-in. Nothing opens then.
+/// Added when the system starts the app at sign-in. Nothing opens then.
 const AT_SIGN_IN: &str = "--at-sign-in";
 
 fn main() {
@@ -63,12 +63,14 @@ fn main() {
             let desk = app.state::<Desk>();
             desk.log.line(&format!("start version={} quiet={quiet} elevated={}", app.package_info().version, system::elevated()));
 
-            let registered = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| toast::register(&exe).map_err(|e| e.to_string()));
+            let registered = toast::register();
+            #[cfg(target_os = "macos")]
+            windows_ui::show_in_dock(&app);
             windows_ui::make_tray(&app)?;
             let (click_tx, click_rx) = mpsc::channel();
             let (ready_tx, ready_rx) = mpsc::channel();
             toast::listen(click_tx, ready_tx);
-            let listening = ready_rx.recv().map_err(|e| e.to_string()).and_then(|r| r.map_err(|e| e.to_string()));
+            let listening = ready_rx.recv().map_err(|e| e.to_string()).and_then(|r| r);
             desk.log.line(&format!("notifications registered={registered:?} listening={listening:?}"));
             let handle = app.clone();
             std::thread::spawn(move || click_rx.into_iter().for_each(|args| desk::clicked(&handle, &args)));
@@ -83,10 +85,12 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("Yepbar could not start");
-    app.run(|_, event| {
+    app.run(|_app, event| match event {
         // Closing a window must not end the app. Quit passes a code.
-        if let RunEvent::ExitRequested { api, code: None, .. } = event {
-            api.prevent_exit()
-        }
+        RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+        // Its Dock icon was clicked, or it was opened again from Finder.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => windows_ui::open_home(_app),
+        _ => {}
     });
 }

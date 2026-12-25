@@ -1,8 +1,10 @@
-//! Access tokens, in Windows Credential Manager. Nothing here ever returns one to the interface.
+//! Access tokens, in Windows Credential Manager or the Mac's Keychain. Nothing here ever returns one to the interface.
 use keyring::{Entry, Error};
 
+const STORE: &str = if cfg!(target_os = "macos") { "Keychain" } else { "Windows Credential Manager" };
+
 fn entry(account: &str) -> Result<Entry, String> {
-    Entry::new(crate::toast::NAME, account).map_err(|_| "Windows Credential Manager isn't available.".to_string())
+    Entry::new(crate::toast::NAME, account).map_err(|_| format!("{STORE} isn't available."))
 }
 
 pub fn read(account: &str) -> Option<String> {
@@ -10,13 +12,13 @@ pub fn read(account: &str) -> Option<String> {
 }
 
 pub fn save(account: &str, secret: &str) -> Result<(), String> {
-    entry(account)?.set_password(secret).map_err(|_| "Windows Credential Manager didn't save the token.".into())
+    entry(account)?.set_password(secret).map_err(|_| format!("{STORE} didn't save the token."))
 }
 
 pub fn delete(account: &str) -> Result<(), String> {
     match entry(account)?.delete_credential() {
         Ok(()) | Err(Error::NoEntry) => Ok(()),
-        Err(_) => Err("Windows Credential Manager didn't remove the token.".into()),
+        Err(_) => Err(format!("{STORE} didn't remove the token.")),
     }
 }
 

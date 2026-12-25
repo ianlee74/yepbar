@@ -5,7 +5,7 @@ on:
     paths: ["site/**", "scripts/site.mjs", ".github/workflows/pages.yml"]
   # A new release can bring the Mac download. Releases made by a workflow start no release event, so follow that workflow.
   workflow_run:
-    workflows: ["Publish Yepbar"]
+    workflows: ["Publish Yepbar", "Release Mac"]
     branches: [main]
     types: [completed]
   schedule:

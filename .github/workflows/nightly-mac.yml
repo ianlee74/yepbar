@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "17 8 * * *" # 2:17 or 3:17 am US Central
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign and notarize the package with the Apple secrets, to try on a real Mac. It is never released
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,13 +28,67 @@ jobs:
             echo "Nothing changed in the past day."
           fi
 
-  # There is no Mac app yet. This keeps Windows-only code out of the parts one would share.
-  # The nightly Mac build goes here once the app runs on macOS.
   mac:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - run: cargo test --locked -p yepbar-core -p yepbar-azure-devops
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: node --test "tests/*.test.mjs"
+      - run: pnpm --dir ui test
+      - run: pnpm --dir ui build
+      - run: cargo test --workspace --locked
+      - name: Build the test copy
+        run: |
+          cargo build --locked -p yepbar-azure-devops --example fake-server
+          pnpm --dir app tauri build --debug --bundles app --features test-server --config src-tauri/tauri.test.conf.json -- --locked
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+      - name: Try it against the imitation of Azure DevOps
+        run: node scripts/test-mac.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-screenshots
+          path: mac-test/*.png
+          retention-days: 7
+
+  # Signed only when asked for by hand. Nothing here can change a release.
+  package:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - id: build
+        run: bash scripts/build-mac.sh
+        env:
+          APPLE_CERTIFICATE: ${{ inputs.sign && secrets.MAC_CERTIFICATE_P12_BASE64 || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ inputs.sign && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_KEY_P8_BASE64: ${{ inputs.sign && secrets.APPLE_API_KEY_P8_BASE64 || '' }}
+          APPLE_API_KEY: ${{ inputs.sign && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ inputs.sign && secrets.APPLE_API_ISSUER || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.sign && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.sign && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: It was signed, if asked for
+        if: inputs.sign && steps.build.outputs.signed != 'true'
+        run: echo "::error::The Apple secrets are missing" && exit 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.signed == 'true' && 'signed-test' || 'unsigned' }}-Yepbar-mac-${{ github.sha }}
+          if-no-files-found: error
+          path: release/*
+          retention-days: 7

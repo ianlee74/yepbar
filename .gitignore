@@ -1,6 +1,7 @@
 node_modules/
 target/
 dist/
+mac-test/
 /app/src-tauri/gen/schemas/
 *.log
 .env*

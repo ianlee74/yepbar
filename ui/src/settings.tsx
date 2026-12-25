@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { call, onChange, text, type Account, type Overrides, type RequiredComment, type Rules, type Settings, type SettingsView, type Source } from "./bridge";
+import { call, onChange, text, type Account, type Overrides, type RequiredComment, type Rules, type Settings, type SettingsView, type Source, mac, signInLabel, system, taskbarLabel } from "./bridge";
 import { AddAccount, FirstRun, ProjectPicker, SignInFields } from "./setup";
 import { useTheme } from "./panel";
 
@@ -192,9 +192,9 @@ export function SettingsWindow() {
         )}
         {page === "General" && (
           <>
-            <Check label="Start when I sign in to Windows" value={draft.app.startAtSignIn} set={(startAtSignIn) => app({ startAtSignIn })} />
-            <Check label="Also show a button on the taskbar" hint="The panel becomes an ordinary window, and its button shows the count." value={draft.app.taskbarButton} set={(taskbarButton) => app({ taskbarButton })} />
-            <Choice label="Theme" value={draft.app.theme} set={(theme) => app({ theme })} options={[["system", "Same as Windows"], ["light", "Light"], ["dark", "Dark"]]} />
+            <Check label={signInLabel} value={draft.app.startAtSignIn} set={(startAtSignIn) => app({ startAtSignIn })} />
+            <Check label={taskbarLabel} hint={`The panel becomes an ordinary window, and its ${mac ? "icon" : "button"} shows the count.`} value={draft.app.taskbarButton} set={(taskbarButton) => app({ taskbarButton })} />
+            <Choice label="Theme" value={draft.app.theme} set={(theme) => app({ theme })} options={[["system", `Same as ${system}`], ["light", "Light"], ["dark", "Dark"]]} />
             <Text label="Check every (seconds)" type="number" hint="At least 15." value={String(draft.app.pollSeconds)} set={(v) => app({ pollSeconds: Math.max(0, Math.trunc(Number(v) || 0)) })} />
           </>
         )}
@@ -215,7 +215,7 @@ function TestNotification() {
   const [said, say] = useState("");
   return (
     <div className="field">
-      <button type="button" onClick={() => void call("test_notification").then(() => say("Sent. If you don't see it, check Do Not Disturb and Windows' notification settings."), (e) => say(text(e)))}>Send a test notification</button>
+      <button type="button" onClick={() => void call("test_notification").then(() => say(`Sent. If you don't see it, check Do Not Disturb and the notification settings in ${mac ? "System Settings" : "Windows"}.`), (e) => say(text(e)))}>Send a test notification</button>
       <small role="status">{said}</small>
     </div>
   );
