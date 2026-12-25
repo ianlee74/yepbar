@@ -98,7 +98,7 @@ Unknown fields are kept when saving. A file from a newer schema version is never
 | `ui` (TypeScript) | Panel, confirm dialog, settings, first run |
 | `fake-ado` (Rust, tests only) | Local server that imitates Azure DevOps |
 
-A nightly job also compiles and tests `core` and the provider on macOS, if `main` changed that day, so nothing Windows-only leaks into them.
+A nightly job also runs every test on macOS and tries the packaged Mac app, if `main` changed that day.
 
 ### 4.1 What a provider does
 
