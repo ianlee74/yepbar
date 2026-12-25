@@ -87,9 +87,16 @@ impl AzureDevOps {
     }
 
     async fn check_vote(&self, t: &Target, header: &str) -> Result<Checked, String> {
-        let (_, url) = self.active_pr(t, header).await?;
+        let (pr, url) = self.active_pr(t, header).await?;
+        // A vote can't name a commit, so a push after the question was asked has to change the plan.
+        let commit = Some(text(&pr["lastMergeSourceCommit"], "commitId")).filter(|c| !c.is_empty());
         let me = self.identity(Some(header)).await.map_err(unreadable("who you are"))?.me.id;
-        Ok(Checked { plan: Plan::default(), method: Method::PUT, url: format!("{url}/reviewers/{}?api-version=7.1", enc(&me)), body: json!({ "vote": 10 }) })
+        Ok(Checked {
+            plan: Plan { commit, ..Plan::default() },
+            method: Method::PUT,
+            url: format!("{url}/reviewers/{}?api-version=7.1", enc(&me)),
+            body: json!({ "vote": 10 }),
+        })
     }
 
     async fn check_complete(&self, t: &Target, header: &str) -> Result<Checked, String> {
