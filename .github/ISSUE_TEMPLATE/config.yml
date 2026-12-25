@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/ianlee74/yepbar/security/policy
+    about: Please don't open an issue for a security problem. This page says how to report it privately.

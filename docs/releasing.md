@@ -25,6 +25,8 @@ Mac work never runs on a pull request or holds up a Windows release. **Nightly M
 
 There is no Mac app yet, so for now it tests the parts a Mac version would share. When there is one, its nightly build belongs in that workflow.
 
+The website shows "Download for Mac" as coming soon until a published release (not a draft or prerelease) has a `.dmg` file. **Site** checks after each release and once a day, then turns it into a download link.
+
 ## Set up once
 
 1. **Update key.** *Done on 2026-12-24.* Updates must be signed, and a copy that has the old public key can never accept a new one. Make the key, then keep the private file and its password somewhere safe outside this repository.
