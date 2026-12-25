@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { macUpdateFile } from "../scripts/package-mac.mjs";
 import { updateFile } from "../scripts/package.mjs";
 import { candidateVersion, verifyAssets } from "../scripts/release-check.mjs";
 import { collectChanges, FIRST, firstVersion, level, nextVersion } from "../scripts/release-plan.mjs";
@@ -70,4 +71,10 @@ test("one command sets the version everywhere", () => {
   const lock = setLock(read("Cargo.lock"), "9.8.7");
   assert.equal(lock.match(/version = "9\.8\.7"/g).length, 3);
   assert.equal(JSON.parse(read("app/src-tauri/tauri.conf.json")).version, undefined);
+});
+
+test("both kinds of Mac update from the same signed file", () => {
+  const file = macUpdateFile("1.2.3", " sig\n", "ianlee74/yepbar", new Date(0));
+  const mac = { signature: "sig", url: "https://github.com/ianlee74/yepbar/releases/download/v1.2.3/Yepbar-1.2.3-mac.app.tar.gz" };
+  assert.deepEqual(file.platforms, { "darwin-aarch64": mac, "darwin-x86_64": mac });
 });

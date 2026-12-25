@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { call, text, type Account, type Connected, type Project, type Settings, type SettingsView, type Source } from "./bridge";
+import { call, mac, signInLabel, taskbarLabel, text, type Account, type Connected, type Project, type Settings, type SettingsView, type Source } from "./bridge";
 import { Check, Choice, Text } from "./settings";
 
 const newId = () => crypto.randomUUID().slice(0, 8);
@@ -18,7 +18,7 @@ export function SignInFields({ account: a, change, token, setToken, hasToken }: 
           <p>Create a token for <b>{a.organization}</b> with these scopes, then paste it here:</p>
           <ul className="plain">{SCOPES.map((s) => <li key={s}>{s}</li>)}</ul>
           <button type="button" className="link" onClick={() => void call("open_help", { page: "tokens", organization: a.organization })}>Open the token page</button>
-          <Text label={hasToken ? "Replace the saved token" : "Access token"} type="password" hint="Kept in Windows Credential Manager. Yepbar never shows it again." value={token} set={setToken} />
+          <Text label={hasToken ? "Replace the saved token" : "Access token"} type="password" hint={`Kept in ${mac ? "your Mac's Keychain" : "Windows Credential Manager"}. Yepbar never shows it again.`} value={token} set={setToken} />
         </>
       )}
     </>
@@ -219,8 +219,8 @@ export function FirstRun({ view, save, done, error }: { view: SettingsView; save
           <Choice label="Pull requests" value={settings.rules.scope} set={(scope) => setSettings({ ...settings, rules: { ...settings.rules, scope } })}
             options={[["reviewer", `Those where I, or a group I'm in, am a reviewer${n("reviewer")}`], ["all", `Every active PR${n("all")}`]]} />
           <p>Approvals you can act on always count.</p>
-          <Check label="Start when I sign in to Windows" value={settings.app.startAtSignIn} set={(startAtSignIn) => app({ startAtSignIn })} />
-          <Check label="Also show a button on the taskbar" value={settings.app.taskbarButton} set={(taskbarButton) => app({ taskbarButton })} />
+          <Check label={signInLabel} value={settings.app.startAtSignIn} set={(startAtSignIn) => app({ startAtSignIn })} />
+          <Check label={taskbarLabel} value={settings.app.taskbarButton} set={(taskbarButton) => app({ taskbarButton })} />
           {error && <p className="note bad" role="alert">{error}</p>}
           <div className="actions">
             <button type="button" onClick={() => setStep(0)}>Add another account</button>
@@ -236,8 +236,14 @@ export function FirstRun({ view, save, done, error }: { view: SettingsView; save
               <p className="small" role="status">{sent}</p>
             </li>
             <li>
-              <p>Windows puts new icons behind the <b>^</b> on the taskbar. Drag Yepbar's tick out of there to keep the count in sight.</p>
-              <button type="button" className="link" onClick={() => void call("open_help", { page: "taskbar" })}>Or turn it on in taskbar settings</button>
+              {mac ? (
+                <p>Yepbar's tick is in the menu bar. To keep approval notifications on screen until you answer, choose the persistent style for Yepbar in System Settings, under Notifications.</p>
+              ) : (
+                <>
+                  <p>Windows puts new icons behind the <b>^</b> on the taskbar. Drag Yepbar's tick out of there to keep the count in sight.</p>
+                  <button type="button" className="link" onClick={() => void call("open_help", { page: "taskbar" })}>Or turn it on in taskbar settings</button>
+                </>
+              )}
             </li>
           </ol>
           <div className="actions"><button type="button" className="primary" onClick={done}>Finish</button></div>

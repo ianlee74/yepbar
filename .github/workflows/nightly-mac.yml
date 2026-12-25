@@ -23,13 +23,55 @@ jobs:
             echo "Nothing changed in the past day."
           fi
 
-  # There is no Mac app yet. This keeps Windows-only code out of the parts one would share.
-  # The nightly Mac build goes here once the app runs on macOS.
   mac:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - run: cargo test --locked -p yepbar-core -p yepbar-azure-devops
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: node --test "tests/*.test.mjs"
+      - run: pnpm --dir ui test
+      - run: pnpm --dir ui build
+      - run: cargo test --workspace --locked
+      - name: Build the test copy
+        run: |
+          cargo build --locked -p yepbar-azure-devops --example fake-server
+          pnpm --dir app tauri build --debug --bundles app --features test-server --config src-tauri/tauri.test.conf.json -- --locked
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+      - name: Try it against the imitation of Azure DevOps
+        run: node scripts/test-mac.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-screenshots
+          path: mac-test/*.png
+          retention-days: 7
+
+  # Never signed here, so it needs no secrets and can't be released.
+  package:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: bash scripts/build-mac.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-Yepbar-mac-${{ github.sha }}
+          if-no-files-found: error
+          path: release/*
+          retention-days: 7

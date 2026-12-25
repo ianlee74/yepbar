@@ -1,6 +1,7 @@
 node_modules/
 target/
 dist/
+mac-test/
 gen/schemas/
 *.log
 .env*

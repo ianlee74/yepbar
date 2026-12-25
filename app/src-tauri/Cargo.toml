@@ -32,6 +32,13 @@ windows = { version = "0.101.0", features = [
   "Win32_UI_Notifications", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSDictionary", "NSDistributedNotificationCenter", "NSError", "NSNotification", "NSSet", "NSString"] }
+objc2-user-notifications = "0.3.2"
+
 [build-dependencies]
 resvg = { version = "0.51.0", default-features = false }
 tauri-build = { version = "2.8.1", features = [] }

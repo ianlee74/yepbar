@@ -155,7 +155,7 @@ pub async fn save_settings(app: AppHandle, desk: State<'_, Desk>, settings: Sett
         windows_ui::restyle_panel(&app);
     }
     desk.changed();
-    changed.map_err(|_| "Saved, but Windows didn't change whether Yepbar starts at sign-in.".into())
+    changed.map_err(|_| format!("Saved, but {} didn't change whether Yepbar starts at sign-in.", system::NAME))
 }
 
 #[derive(Serialize)]
@@ -237,7 +237,7 @@ pub async fn test_notification() -> Answer<()> {
         let _ = tx.send(t.show());
     });
     let shown = tauri::async_runtime::spawn_blocking(move || rx.recv()).await.map_err(|e| e.to_string())?;
-    shown.map_err(|e| e.to_string())?.map_err(|e| format!("Windows didn't accept it: {}", e.message()))
+    shown.map_err(|e| e.to_string())?.map_err(|e| format!("{} didn't accept it: {e}", system::NAME))
 }
 
 /// Fixed pages only.
@@ -248,9 +248,10 @@ pub fn open_help(app: AppHandle, page: String, organization: Option<String>) -> 
             let o = yepbar_azure_devops::parse_address(&o).ok_or("That isn't an organization.")?.organization;
             format!("https://dev.azure.com/{o}/_usersettings/tokens")
         }
-        ("azure-cli", _) => "https://learn.microsoft.com/cli/azure/install-azure-cli-windows".into(),
+        ("azure-cli", _) => format!("https://learn.microsoft.com/cli/azure/install-azure-cli-{}", if cfg!(target_os = "macos") { "macos" } else { "windows" }),
         ("source", _) => "https://github.com/ianlee74/yepbar".into(),
         ("issues", _) => "https://github.com/ianlee74/yepbar/issues".into(),
+        #[cfg(windows)]
         ("taskbar", _) => {
             return app.opener().open_url("ms-settings:taskbar", None::<&str>).map_err(|_| "Windows didn't open the taskbar settings.".into());
         }
@@ -263,13 +264,16 @@ pub fn open_help(app: AppHandle, page: String, organization: Option<String>) -> 
 #[tauri::command]
 pub fn open_logs(app: AppHandle) -> Answer<()> {
     let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|_| "Windows didn't open the folder.".into())
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|_| format!("{} didn't open the folder.", system::NAME))
 }
 
 pub async fn look_for_update(app: &AppHandle) -> Answer<Option<String>> {
     let found = app.updater().map_err(|e| e.to_string())?.check().await;
     let desk = app.state::<Desk>();
     match found {
+        // The Mac app joins a release up to a day after the Windows one. Until then there is nothing to offer.
+        #[cfg(target_os = "macos")]
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
         Ok(u) => {
             let version = u.map(|u| u.version);
             desk.ui().update = version.clone();

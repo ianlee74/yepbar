@@ -1,9 +1,11 @@
 //! The tray icon, the panel, the settings window and the taskbar button.
+//! On a Mac those are the menu bar and the Dock.
 use crate::{
     desk::Desk,
     place::{self, Area},
-    toast,
 };
+#[cfg(windows)]
+use crate::toast;
 use std::{
     sync::Mutex,
     thread,
@@ -28,7 +30,7 @@ const CLOSE_AFTER: Duration = Duration::from_secs(60);
 struct Drawn {
     face: String,
     warn: bool,
-    light: bool,
+    drawing: &'static str,
     px: u32,
     tip: String,
     paused: bool,
@@ -57,8 +59,11 @@ pub fn make_tray(app: &AppHandle) -> tauri::Result<()> {
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&item("open", "Open")?, &item("refresh", "Refresh now")?, &pause, &item("settings", "Settings")?, &line, &item("quit", "Quit")?])?;
     app.manage(Tray { drawn: Mutex::default(), resume });
-    TrayIconBuilder::with_id("main")
-        .icon(Image::new(tray_rgba("dark", 32, "0", false), 32, 32))
+    let (drawing, px) = tray_drawing(app);
+    let icon = Image::new(tray_rgba(drawing, px, "0", false), px, px);
+    let tray = TrayIconBuilder::with_id("main");
+    let tray = if cfg!(target_os = "macos") { tray.icon_templated(icon) } else { tray.icon(icon) };
+    tray
         .tooltip("Yepbar")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -107,6 +112,19 @@ fn tooltip(prs: usize, approvals: usize) -> String {
     }
 }
 
+/// Which set of icons to use, and its size in pixels.
+#[cfg(windows)]
+fn tray_drawing(app: &AppHandle) -> (&'static str, u32) {
+    let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+    let px = [16u32, 20, 24, 32].into_iter().find(|p| *p as f64 >= 16.0 * scale).unwrap_or(32);
+    (if toast::light_taskbar() { "light" } else { "dark" }, px)
+}
+/// macOS colours and scales the icon itself.
+#[cfg(target_os = "macos")]
+fn tray_drawing(_: &AppHandle) -> (&'static str, u32) {
+    ("menubar", 36)
+}
+
 /// Draws the tray icon, and the taskbar button's count, if anything about them changed.
 pub fn draw(app: &AppHandle) {
     let Some(tray) = app.try_state::<Tray>() else { return };
@@ -129,16 +147,16 @@ pub fn draw(app: &AppHandle) {
     if paused {
         tip += " · notifications paused";
     }
-    let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
-    let px = [16u32, 20, 24, 32].into_iter().find(|p| *p as f64 >= 16.0 * scale).unwrap_or(32);
-    let now = Drawn { face, warn, light: toast::light_taskbar(), px, tip, paused };
+    let (drawing, px) = tray_drawing(app);
+    let now = Drawn { face, warn, drawing, px, tip, paused };
     let mut drawn = tray.drawn.lock().unwrap();
     if drawn.as_ref() == Some(&now) {
         return;
     }
     if let Some(icon) = app.tray_by_id("main") {
-        let data = tray_rgba(if now.light { "light" } else { "dark" }, px, &now.face, now.warn);
-        let ok = icon.set_icon(Some(Image::new(data, px, px))).is_ok() && icon.set_tooltip(Some(&now.tip)).is_ok();
+        let image = Some(Image::new(tray_rgba(drawing, px, &now.face, now.warn), px, px));
+        let set = if cfg!(target_os = "macos") { icon.set_icon_templated(image) } else { icon.set_icon(image) };
+        let ok = set.is_ok() && icon.set_tooltip(Some(&now.tip)).is_ok();
         app.state::<Desk>().log.line(&format!("tray face={} warn={} px={px} ok={ok}", now.face, now.warn));
     }
     let _ = tray.resume.set_enabled(paused);
@@ -160,9 +178,18 @@ fn taskbar_mode(app: &AppHandle) -> bool {
 
 fn overlay(app: &AppHandle, waiting: usize) {
     if let Some(w) = app.get_webview_window("panel").filter(|_| taskbar_mode(app)) {
-        let icon = (waiting > 0).then(|| Image::new(overlay_rgba(waiting.min(10) as u32), 32, 32));
-        let _ = w.set_overlay_icon(icon);
+        #[cfg(windows)]
+        let _ = w.set_overlay_icon((waiting > 0).then(|| Image::new(overlay_rgba(waiting.min(10) as u32), 32, 32)));
+        #[cfg(target_os = "macos")]
+        let _ = w.set_badge_count((waiting > 0).then_some(waiting as i64));
     }
+}
+
+/// Yepbar lives in the menu bar. The setting for a taskbar button adds it to the Dock instead.
+#[cfg(target_os = "macos")]
+pub fn show_in_dock(app: &AppHandle) {
+    use tauri::ActivationPolicy::{Accessory, Regular};
+    let _ = app.set_activation_policy(if taskbar_mode(app) { Regular } else { Accessory });
 }
 
 pub fn flash(app: &AppHandle) {
@@ -193,10 +220,14 @@ pub fn open_at_start(app: &AppHandle, quiet: bool) {
         return open_home(app);
     }
     thread_do(app, "taskbar button", |app| {
-        let w = make_panel(app, true)?;
-        w.minimize()?;
-        w.show()?;
-        w.minimize()?;
+        // On a Mac it stays hidden: the Dock icon is there without it.
+        let _w = make_panel(app, true)?;
+        #[cfg(windows)]
+        {
+            _w.minimize()?;
+            _w.show()?;
+            _w.minimize()?;
+        }
         redraw(app);
         Ok(())
     });
@@ -215,7 +246,7 @@ fn make_panel(app: &AppHandle, button: bool) -> tauri::Result<WebviewWindow> {
     if button {
         b.min_inner_size(340.0, 360.0).build()
     } else {
-        b.decorations(false).resizable(false).skip_taskbar(true).always_on_top(true).build()
+        b.decorations(false).resizable(false).skip_taskbar(true).always_on_top(true).visible_on_all_workspaces(cfg!(target_os = "macos")).build()
     }
 }
 
@@ -276,7 +307,7 @@ pub fn hide_panel(app: &AppHandle) {
     let Some(w) = app.get_webview_window("panel") else { return };
     desk.service().set_panel_open(false);
     if taskbar_mode(app) {
-        let _ = w.minimize();
+        let _ = if cfg!(target_os = "macos") { w.hide() } else { w.minimize() };
         return;
     }
     let _ = w.hide();
@@ -310,6 +341,14 @@ pub fn restyle_panel(app: &AppHandle) {
                 thread::sleep(Duration::from_millis(20));
             }
             open_at_start(app, true);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            show_in_dock(app);
+            // Leaving the Dock puts the app's windows behind the others.
+            if let Some(w) = app.get_webview_window("settings") {
+                w.set_focus()?;
+            }
         }
         Ok(())
     });
@@ -368,8 +407,10 @@ mod tests {
 
     #[test]
     fn a_warning_changes_the_icon_but_keeps_the_count() {
-        for px in [16u32, 20, 24, 32] {
-            let (plain, warn) = (tray_rgba("dark", px, "3", false), tray_rgba("dark", px, "3", true));
+        let sizes: &[u32] = if cfg!(target_os = "macos") { &[36] } else { &[16, 20, 24, 32] };
+        let drawing = if cfg!(target_os = "macos") { "menubar" } else { "dark" };
+        for &px in sizes {
+            let (plain, warn) = (tray_rgba(drawing, px, "3", false), tray_rgba(drawing, px, "3", true));
             let right_half = |d: &[u8]| d.chunks(4).enumerate().filter(|(i, _)| *i as u32 % px > px / 2).flat_map(|(_, p)| p.to_vec()).collect::<Vec<_>>();
             assert_ne!(plain, warn);
             assert_eq!(right_half(plain), right_half(warn));
