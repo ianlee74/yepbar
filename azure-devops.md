@@ -93,7 +93,8 @@ Step statuses include `uninitiated`, which should cover approvers in a sequence 
 
 **Approve a PR**
 1. `GET {base}/git/pullrequests/{id}?api-version=7.1`. If `status` is not `active`, stop: "That PR is not active any more".
-2. `PUT {base}/git/repositories/{repoId}/pullRequests/{id}/reviewers/{myId}?api-version=7.1`, body `{"vote":10}`.
+2. If `lastMergeSourceCommit` isn't the one read when the dialog opened, ask again. A vote can't name a commit, so ADO won't notice.
+3. `PUT {base}/git/repositories/{repoId}/pullRequests/{id}/reviewers/{myId}?api-version=7.1`, body `{"vote":10}`.
 
 **Complete a PR**
 1. Read the PR as above. Stop if not active, if a draft, or if `mergeStatus` is not `succeeded`.

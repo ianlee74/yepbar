@@ -304,7 +304,7 @@ function About({ view, on, set }: { view: SettingsView; on: boolean; set: (v: bo
       </div>
       <p className="small" role="status">{said}</p>
       <h3>Privacy</h3>
-      <p>Yepbar has no server and collects nothing. It contacts only Azure DevOps (dev.azure.com and vssps.dev.azure.com), and github.com for updates. The Azure CLI contacts Microsoft's sign-in itself.</p>
+      <p>Yepbar has no server and collects nothing. It contacts only Azure DevOps (dev.azure.com, vssps.dev.azure.com, and app.vssps.visualstudio.com to list your organizations), and github.com for updates. The Azure CLI contacts Microsoft's sign-in itself.</p>
       <div className="actions">
         <button type="button" onClick={help("source")}>Source code</button>
         <button type="button" onClick={help("issues")}>Report a problem</button>

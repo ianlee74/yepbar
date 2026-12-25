@@ -93,7 +93,7 @@ pub struct Plan {
     pub merge_strategy: Option<String>,
     pub deletes_source: bool,
     pub completes_work_items: bool,
-    /// The source commit being completed.
+    /// The source commit being approved or completed.
     pub commit: Option<String>,
 }
 
