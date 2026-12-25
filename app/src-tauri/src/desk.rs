@@ -54,6 +54,16 @@ pub fn provider(account: &Account, typed: Option<String>, log: Arc<Log>) -> Arc<
     Arc::new(AzureDevOps::new(account, Arc::new(move || typed.clone().or_else(|| secrets::read(&id))), log))
 }
 
+/// The organizations the Azure CLI's sign-in belongs to.
+pub async fn organizations(log: Arc<Log>) -> yepbar_core::provider::ReadResult<Vec<String>> {
+    use yepbar_azure_devops::{auth::{AzCli, Credentials}, organizations, Hosts};
+    #[cfg(feature = "test-server")]
+    if let Some(hosts) = test_hosts() {
+        return organizations(Credentials::Pat(Arc::new(|| Some("test-only".into()))), &hosts, log).await;
+    }
+    organizations(Credentials::cli(AzCli { tenant: None }), &Hosts::default(), log).await
+}
+
 impl Desk {
     pub fn start(app: &AppHandle) -> tauri::Result<()> {
         let log = Arc::new(Log::to(app.path().app_log_dir()?.join("yepbar.log")));
@@ -282,14 +292,19 @@ pub fn run_loops(app: &AppHandle) {
 }
 
 #[cfg(feature = "test-server")]
-fn test_provider(account: &Account, log: Arc<Log>) -> Option<Arc<dyn Provider>> {
-    use yepbar_azure_devops::{auth::Credentials, Hosts};
+fn test_hosts() -> Option<yepbar_azure_devops::Hosts> {
     let url = std::fs::read_to_string(std::env::temp_dir().join("yepbar-test-server.txt")).ok()?;
     let url = url.trim().to_string();
     if !url.starts_with("http://127.0.0.1:") {
         return None;
     }
-    let hosts = Hosts { dev: url.clone(), identity: url };
+    Some(yepbar_azure_devops::Hosts { dev: url.clone(), identity: url.clone(), profile: url })
+}
+
+#[cfg(feature = "test-server")]
+fn test_provider(account: &Account, log: Arc<Log>) -> Option<Arc<dyn Provider>> {
+    use yepbar_azure_devops::auth::Credentials;
+    let hosts = test_hosts()?;
     Some(Arc::new(AzureDevOps::with(account, Credentials::Pat(Arc::new(|| Some("test-only".into()))), None, hosts, log)))
 }
 

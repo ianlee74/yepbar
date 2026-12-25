@@ -73,7 +73,7 @@ fn main() {
     // Naming the commands makes each one need a permission, so a window gets only what its capability lists.
     let commands = tauri_build::AppManifest::new().commands(&[
         "view", "refresh", "open_action", "cancel_action", "confirm_action", "open_link", "close_panel", "set_pinned", "open_settings", "resume",
-        "settings_view", "save_settings", "read_address", "connect", "preview", "test_notification", "open_help", "open_logs", "check_update", "install_update",
+        "settings_view", "save_settings", "read_address", "organizations", "connect", "preview", "test_notification", "open_help", "open_logs", "check_update", "install_update",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("the Tauri build step failed");
 }

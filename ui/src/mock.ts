@@ -62,6 +62,7 @@ export function mock(first: View = view(), emptySettings = globalThis.location?.
       settings_view: () => saved,
       save_settings: ({ settings }) => void (saved = { ...saved, settings }),
       read_address: () => ({ organization: "contoso", project: "Payments" }),
+      organizations: () => (globalThis.location?.search === "?first" ? ["contoso", "fabrikam"] : Promise.reject("The Azure CLI isn't signed in. Run: az login")),
       connect: () => ({ me: { id: "me", name: "Test Person" }, projects: [{ name: "Payments", repositories: ["shop-api", "shop-web"] }, { name: "Platform", repositories: ["search"] }] }),
       preview: () => ({ reviewer: 2, all: 7 }),
       open_action: ({ key, action }) => m.show({ ...now, snapshot: { ...now.snapshot, dialog: dialog(action === "completePr" ? { key } : { key, action, plan: null, comment: action === "rejectGate" ? "required" : action === "approveGate" ? "optional" : "none", question: `Go ahead with ${key}?`, instructions: action.endsWith("Gate") ? "Check the change ticket first." : "" }) } }),

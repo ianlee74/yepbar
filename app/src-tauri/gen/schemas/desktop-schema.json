@@ -411,6 +411,12 @@
           "markdownDescription": "Enables the open_settings command without any pre-configured scope."
         },
         {
+          "description": "Enables the organizations command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-organizations",
+          "markdownDescription": "Enables the organizations command without any pre-configured scope."
+        },
+        {
           "description": "Enables the preview command without any pre-configured scope.",
           "type": "string",
           "const": "allow-preview",
@@ -529,6 +535,12 @@
           "type": "string",
           "const": "deny-open-settings",
           "markdownDescription": "Denies the open_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the organizations command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-organizations",
+          "markdownDescription": "Denies the organizations command without any pre-configured scope."
         },
         {
           "description": "Denies the preview command without any pre-configured scope.",

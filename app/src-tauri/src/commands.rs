@@ -172,6 +172,12 @@ pub fn read_address(text: String) -> Answer<Read> {
         .ok_or_else(|| "That isn't an Azure DevOps address. It should look like https://dev.azure.com/your-organization.".into())
 }
 
+/// Organizations to choose from. Without an Azure CLI sign-in there are none, and the address still works.
+#[tauri::command]
+pub async fn organizations(desk: State<'_, Desk>) -> Answer<Vec<String>> {
+    crate::desk::organizations(desk.log.clone()).await.map_err(|e| e.text())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Connected {

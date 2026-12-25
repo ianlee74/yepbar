@@ -242,3 +242,17 @@ async fn lists_what_can_be_added() {
     let found = p.discover().await.unwrap();
     assert_eq!((found[0].name.as_str(), found[0].repositories.clone(), found[1].name.as_str()), ("My Project", vec!["r1".to_string(), "r2".into()], "Zed"));
 }
+
+#[tokio::test]
+async fn lists_my_organizations() {
+    let fake = Fake::start().await;
+    let hosts = fake.hosts();
+    let ask = |cli: &Cli| yepbar_azure_devops::organizations(Credentials::cli(cli.clone()), &hosts, Arc::new(Log::off()));
+    let cli = Cli::default();
+    assert_eq!(ask(&cli).await.unwrap(), ["Contoso", "fabrikam"], "sorted, and a name that can't be an address is left out");
+    assert!(fake.writes().is_empty());
+    fake.fail("/_apis/accounts", 403, 1);
+    assert!(matches!(ask(&cli).await, Err(ReadError::Failed(_))));
+    *cli.signed_out.lock().unwrap() = true;
+    assert!(matches!(ask(&cli).await, Err(ReadError::SignedOut(t)) if t.contains("az login")));
+}

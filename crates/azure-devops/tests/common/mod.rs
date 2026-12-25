@@ -141,7 +141,7 @@ impl Fake {
 
     pub fn hosts(&self) -> Hosts {
         let url = self.url.lock().unwrap().clone();
-        Hosts { dev: url.clone(), identity: url }
+        Hosts { dev: url.clone(), identity: url.clone(), profile: url }
     }
     pub fn edit(&self, change: impl FnOnce(&mut Data)) {
         change(&mut self.data.lock().unwrap());
@@ -218,6 +218,11 @@ async fn answer(State(fake): State<Arc<Fake>>, method: Method, uri: Uri, headers
             assert_eq!(param(&query, "descriptors").as_deref(), Some(OLD_GROUP));
             list(vec![json!({ "id": "grp-ok", "descriptor": OLD_GROUP, "subjectDescriptor": "vssgp.ok" })])
         }
+    } else if path.ends_with("/profile/profiles/me") {
+        json!({ "id": "profile-id", "displayName": "Test Person" })
+    } else if path.ends_with("/_apis/accounts") {
+        assert_eq!(param(&query, "memberId").as_deref(), Some("profile-id"));
+        list(["fabrikam", "Contoso", "bad/name"].map(|n| json!({ "accountName": n })).to_vec())
     } else if path.ends_with("/projects") {
         list(vec![json!({ "name": "Zed" }), json!({ "name": "My Project" })])
     } else if path.ends_with("/git/repositories") {
