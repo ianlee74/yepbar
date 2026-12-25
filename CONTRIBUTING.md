@@ -21,6 +21,7 @@ To work on the interface alone, run `pnpm --dir ui dev` and open http://localhos
 | `crates/azure-devops` | Sign-in, reads and the four writes |
 | `app/src-tauri` | Tray, windows, notifications, secrets |
 | `ui` | Panel, confirm dialog and settings, in React |
+| `site` | The [website](https://ianlee74.github.io/yepbar/), plain HTML. A push to `main` publishes it. Its pictures are the interface with made-up data |
 
 Another platform is another crate that implements `Provider` in `crates/core/src/provider.rs`.
 

@@ -1,0 +1,47 @@
+name: Site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/site.mjs", ".github/workflows/pages.yml"]
+  # A new release can bring the Mac download. Releases made by a workflow start no release event, so follow that workflow.
+  workflow_run:
+    workflows: ["Publish Yepbar"]
+    branches: [main]
+    types: [completed]
+  schedule:
+    - cron: "43 9 * * *" # Finds releases published by hand.
+  workflow_dispatch:
+concurrency:
+  group: yepbar-site
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Offer the Mac download if there is one
+        run: node scripts/site.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
