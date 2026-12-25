@@ -108,10 +108,13 @@ async fn completion_options_in_order() {
 #[tokio::test]
 async fn a_changed_result_asks_again() {
     let (fake, _, p) = setup().await;
-    let t = on_pr(CompletePr, 101);
-    let plan = p.prepare(&t).await.unwrap();
-    fake.pr(101, |p| p["lastMergeSourceCommit"]["commitId"] = json!("pushed"));
-    assert!(matches!(p.execute(&t, &plan, "").await, Outcome::Changed(n) if n.commit.as_deref() == Some("pushed")));
+    for action in [ApprovePr, CompletePr] {
+        let t = on_pr(action, 101);
+        fake.pr(101, |p| p["lastMergeSourceCommit"]["commitId"] = json!("seen"));
+        let plan = p.prepare(&t).await.unwrap();
+        fake.pr(101, |p| p["lastMergeSourceCommit"]["commitId"] = json!("pushed"));
+        assert!(matches!(p.execute(&t, &plan, "").await, Outcome::Changed(n) if n.commit.as_deref() == Some("pushed")), "{action:?}");
+    }
     assert!(fake.writes().is_empty());
 }
 
