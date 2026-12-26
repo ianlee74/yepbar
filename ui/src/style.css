@@ -31,8 +31,15 @@ button.icon:hover, button.icon[aria-pressed="true"] { background: var(--card); b
 .bad { border-inline-start-color: var(--dot-red); color: var(--red); }
 
 .panel { min-height: 100vh; border: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-.panel header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 10px 0 6px; background: var(--bg); }
-.panel header > div { flex: 1; }
+.panel header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 2px; user-select: none; cursor: default; padding: 10px 0 6px; background: var(--bg); }
+.panel header > div { flex: 1; min-width: 0; margin-inline-start: 6px; }
+.panel header .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* WebView2 moves the window by this, and a double click fills the screen. */
+.title-bar { app-region: drag; } .title-bar button { app-region: no-drag; }
+.logo { flex: none; } .logo rect:first-child { stroke: light-dark(#1d2233, #3a4159); stroke-width: 14; }
+.update { flex: none; margin-inline: 4px; padding: 3px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) { .panel header button.icon { padding-inline: 5px; } }
+button.icon.close:hover { background: #c42b1c; border-color: #c42b1c; color: #fff; }
 .panel section > h2 { padding: 4px 0; }
 .notes, .filters { display: flex; gap: 6px; } .notes { flex-direction: column; } .filters { flex-wrap: wrap; align-items: center; }
 .notes:empty, .filters:empty { display: none; }

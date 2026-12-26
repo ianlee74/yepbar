@@ -29,9 +29,11 @@ export type Snapshot = {
   prs: PrRow[]; runs: RunRow[]; accounts: { id: string; name: string; signedOut: boolean; failing: boolean }[];
   dialog: Dialog | null; pausedUntil: number | null;
 };
+/** `at` is when it installs by itself. Without it, only a click installs it. */
+export type Update = { version: string; at: number | null; installing: boolean };
 export type Theme = "system" | "light" | "dark";
 export type View = {
-  snapshot: Snapshot; theme: Theme; pinned: boolean; window: boolean; focus: { key: string; n: number } | null; notice: string | null; update: string | null;
+  snapshot: Snapshot; theme: Theme; pinned: boolean; window: boolean; focus: { key: string; n: number } | null; notice: string | null; update: Update | null;
 };
 
 export type RequiredComment = { enabled: boolean; branchPattern: string; marker: string; passPattern: string; missingText: string; notPassText: string };

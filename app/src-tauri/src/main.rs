@@ -6,6 +6,7 @@ mod place;
 mod secrets;
 mod system;
 mod toast;
+mod update;
 mod windows_ui;
 
 use desk::Desk;
@@ -15,6 +16,13 @@ use tauri_plugin_autostart::MacosLauncher;
 
 /// Added when the system starts the app at sign-in. Nothing opens then.
 const AT_SIGN_IN: &str = "--at-sign-in";
+/// Added when an update restarts the app while the user is in one of its windows.
+const SHOW: &str = "--show";
+
+/// An update restarts the app with its old arguments and one more, so the last one decides.
+fn starts_quietly(args: &[String]) -> bool {
+    args.iter().rev().find(|a| [toast::ACTIVATED_FLAG, AT_SIGN_IN, SHOW].contains(&a.as_str())).is_some_and(|a| a != SHOW)
+}
 
 fn main() {
     let app = tauri::Builder::default()
@@ -58,7 +66,7 @@ fn main() {
         .setup(|app| {
             let app = app.handle().clone();
             let args: Vec<String> = std::env::args().collect();
-            let quiet = args.iter().any(|a| a == toast::ACTIVATED_FLAG || a == AT_SIGN_IN);
+            let quiet = starts_quietly(&args);
             Desk::start(&app)?;
             let desk = app.state::<Desk>();
             desk.log.line(&format!("start version={} quiet={quiet} elevated={}", app.package_info().version, system::elevated()));
@@ -93,4 +101,18 @@ fn main() {
         RunEvent::Reopen { .. } => windows_ui::open_home(_app),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_argument_decides_whether_it_starts_quietly() {
+        let quiet = |a: &[&str]| starts_quietly(&a.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        assert!(!quiet(&["yepbar.exe"]));
+        assert!(quiet(&["yepbar.exe", AT_SIGN_IN]));
+        assert!(!quiet(&["yepbar.exe", AT_SIGN_IN, SHOW]));
+        assert!(quiet(&["yepbar.exe", AT_SIGN_IN, SHOW, AT_SIGN_IN]));
+    }
 }

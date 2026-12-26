@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { call, onChange, text, type Action, type PrRow, type RowButton, type RunRow, type State, type View } from "./bridge";
+import { call, onChange, text, type Action, type PrRow, type RowButton, type RunRow, type State, type Update, type View, mac } from "./bridge";
 import { ConfirmDialog } from "./dialog";
-import { Icon } from "./icons";
+import { Icon, Logo } from "./icons";
 
 const STATE_NAMES: Record<State, string> = { next: "Waiting", stopped: "Stopped", "in-progress": "In progress", done: "Ready", "not-started": "Not started" };
 const REVIEWS: Partial<Record<PrRow["myReview"], string>> = {
@@ -31,6 +31,11 @@ export function ago(ms: number) {
 export function elapsed(ms: number) {
   const m = Math.max(0, Math.floor(ms / 60000));
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+export function clock(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** Links are buttons: Rust opens the address, and the window itself can never go there. */
@@ -121,6 +126,19 @@ function Run({ row: r, where, now, act }: Omit<RowProps<RunRow>, "open" | "toggl
         {r.message && <p className="message" role="status">{r.message}</p>}
       </div>
     </li>
+  );
+}
+
+function UpdateButton({ update: u, now, failed }: { update: Update; now: number; failed: (why: string) => void }) {
+  const left = u.at === null ? 0 : u.at - now;
+  const when = left > 0 ? `It installs by itself in ${clock(left)}.` : u.at === null ? "" : "It installs by itself once settings and questions are closed.";
+  return (
+    <button
+      type="button" className="primary update" aria-disabled={u.installing} title={u.installing ? "Yepbar will restart" : `Install Yepbar ${u.version} and restart now. ${when}`.trim()}
+      onClick={() => !u.installing && void call("install_update").catch((e) => failed(text(e)))}
+    >
+      {u.installing ? "Updating…" : left > 0 ? `Update ${clock(left)}` : "Update"}
+    </button>
   );
 }
 
@@ -221,20 +239,29 @@ export function Panel() {
   const waiting = s.waitingPrs + s.waitingApprovals;
   const pr = (p: PrRow) => <Pr key={p.key} row={p} where={where(p)} open={open.has(p.key)} toggle={toggle} act={act} />;
   const run = (r: RunRow) => <Run key={r.key} row={r} where={where(r)} now={now} act={act} />;
+  const titleBar = view.window && !mac;
   const empty = (words: string) => <p className="empty">{s.loaded ? words : "Loading…"}</p>;
 
   return (
     <main className="panel" ref={list}>
-      <header>
+      <header className={titleBar ? "title-bar" : undefined}>
+        <Logo />
         <div>
           <h1>Yepbar</h1>
           <span className="small">{s.updatedAt ? `Updated ${ago(now - s.updatedAt)} ago` : "Not updated yet"}{s.stale && " · stale"}</span>
         </div>
+        {view.update && <UpdateButton update={view.update} now={now} failed={setProblem} />}
         <button type="button" className="icon" aria-label="Refresh" title="Refresh" aria-busy={s.refreshing} onClick={() => void call("refresh")}><Icon name="refresh" spin={s.refreshing} /></button>
         {!view.window && (
           <button type="button" className="icon" aria-label="Keep open" title={view.pinned ? "Stop keeping open" : "Keep open"} aria-pressed={view.pinned} onClick={() => void call("set_pinned", { pinned: !view.pinned })}><Icon name="pin" /></button>
         )}
         <button type="button" className="icon" aria-label="Settings" title="Settings" onClick={() => void call("open_settings")}><Icon name="settings" /></button>
+        {titleBar && (
+          <>
+            <button type="button" className="icon" aria-label="Minimize" title="Minimize" onClick={() => void call("close_panel")}><Icon name="minimize" /></button>
+            <button type="button" className="icon close" aria-label="Close" title="Close" onClick={() => void call("close_panel")}><Icon name="close" /></button>
+          </>
+        )}
       </header>
 
       <div className="notes">
@@ -246,7 +273,6 @@ export function Panel() {
             <button type="button" className="link" onClick={() => void call("resume")}>Resume</button>
           </p>
         )}
-        {view.update && <p className="note">Yepbar {view.update} is available. <button type="button" className="link" onClick={() => void call("open_settings")}>Open settings to install it</button></p>}
       </div>
 
       <div className="filters">

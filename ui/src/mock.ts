@@ -51,7 +51,9 @@ export const settings = (empty = false): SettingsView => {
 };
 
 export type Mock = Bridge & { calls: [string, Record<string, unknown> | undefined][]; show: (v: View) => void; answers: Record<string, (a: any) => unknown> };
-export function mock(first: View = view(), emptySettings = globalThis.location?.search === "?first"): Mock {
+/** The panel as a window, with an update counting down. */
+const updating = () => view({}, { window: true, update: { version: "9.9.9", at: Date.now() + 5 * 60_000, installing: false } });
+export function mock(first: View = globalThis.location?.search === "?update" ? updating() : view(), emptySettings = globalThis.location?.search === "?first"): Mock {
   let now = first;
   let saved = settings(emptySettings);
   const told = new Set<() => void>();

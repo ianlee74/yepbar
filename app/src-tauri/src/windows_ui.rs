@@ -147,6 +147,9 @@ pub fn draw(app: &AppHandle) {
     if paused {
         tip += " · notifications paused";
     }
+    if app.state::<Desk>().ui().update.is_some() {
+        tip += " · update available";
+    }
     let (drawing, px) = tray_drawing(app);
     let now = Drawn { face, warn, drawing, px, tip, paused };
     let mut drawn = tray.drawn.lock().unwrap();
@@ -198,6 +201,18 @@ pub fn flash(app: &AppHandle) {
     }
 }
 
+/// Windows ends the highlight when the window is used, so bring it back while an update counts down.
+fn highlight_update(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // The window is still active while it is losing focus.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        if app.state::<Desk>().ui().update.as_ref().is_some_and(|u| u.at.is_some()) {
+            flash(&app);
+        }
+    });
+}
+
 // ---- windows
 
 pub fn open_url(app: &AppHandle, url: &str) {
@@ -244,7 +259,8 @@ fn build<'a>(app: &'a AppHandle, label: &str, page: &str) -> WebviewWindowBuilde
 fn make_panel(app: &AppHandle, button: bool) -> tauri::Result<WebviewWindow> {
     let b = build(app, "panel", "index.html").inner_size(PANEL.0, PANEL.1);
     if button {
-        b.min_inner_size(340.0, 360.0).build()
+        // On Windows the panel's own header is the title bar. A Mac keeps its own.
+        b.decorations(!cfg!(windows)).min_inner_size(360.0, 360.0).build()
     } else {
         b.decorations(false).resizable(false).skip_taskbar(true).always_on_top(true).visible_on_all_workspaces(cfg!(target_os = "macos")).build()
     }
@@ -381,6 +397,7 @@ pub fn on_event(w: &Window, event: &WindowEvent) {
                 hide_panel(app)
             }
         }
+        WindowEvent::Focused(false) => highlight_update(app),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             hide_panel(app)

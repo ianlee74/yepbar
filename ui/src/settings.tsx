@@ -297,7 +297,7 @@ function About({ view, on, set }: { view: SettingsView; on: boolean; set: (v: bo
   return (
     <>
       <p>Yepbar {view.version}</p>
-      <Check label="Check for updates" hint="Asks github.com a few times a day. Nothing installs until you say so." value={on} set={set} />
+      <Check label="Update automatically" hint="Asks github.com a few times a day. An update installs 5 minutes after it is found, unless you install it sooner." value={on} set={set} />
       <div className="actions">
         <button type="button" onClick={check}>Check now</button>
         {view.update && <button type="button" className="primary" onClick={install}>Install {view.update} and restart</button>}

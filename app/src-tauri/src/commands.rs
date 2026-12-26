@@ -1,14 +1,15 @@
 //! Everything the interface can ask for. Keys, ids and addresses from it are checked again here.
 use crate::{
     desk::{provider, Desk},
-    secrets, system, toast, windows_ui,
+    secrets, system, toast,
+    update::{self, Offer},
+    windows_ui,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::UpdaterExt;
 use yepbar_core::{
     model::Action,
     provider::{FoundProject, Me},
@@ -36,7 +37,7 @@ pub struct View {
     window: bool,
     focus: Option<Focus>,
     notice: Option<String>,
-    update: Option<String>,
+    update: Option<Offer>,
 }
 
 #[tauri::command]
@@ -134,7 +135,7 @@ pub fn settings_view(app: AppHandle, desk: State<Desk>) -> SettingsView {
         note: desk.file_note.clone(),
         elevated: system::elevated(),
         version: app.package_info().version.to_string(),
-        update: desk.ui().update.clone(),
+        update: desk.ui().update.as_ref().map(|u| u.version.clone()),
     }
 }
 
@@ -267,39 +268,12 @@ pub fn open_logs(app: AppHandle) -> Answer<()> {
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|_| format!("{} didn't open the folder.", system::NAME))
 }
 
-pub async fn look_for_update(app: &AppHandle) -> Answer<Option<String>> {
-    let found = app.updater().map_err(|e| e.to_string())?.check().await;
-    let desk = app.state::<Desk>();
-    match found {
-        // The Mac app joins a release up to a day after the Windows one. Until then there is nothing to offer.
-        #[cfg(target_os = "macos")]
-        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
-        Ok(u) => {
-            let version = u.map(|u| u.version);
-            desk.ui().update = version.clone();
-            desk.changed();
-            Ok(version)
-        }
-        Err(_) => {
-            desk.log.line("update check failed");
-            Err("Couldn't check for updates.".into())
-        }
-    }
-}
-
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Answer<Option<String>> {
-    look_for_update(&app).await
+    update::look(&app).await
 }
 
 #[tauri::command]
-pub async fn install_update(app: AppHandle, desk: State<'_, Desk>) -> Answer<()> {
-    if !desk.service().engine().saved.holds.values().all(|h| h.released) {
-        return Err("An action is still finishing. Try again in a moment.".into());
-    }
-    let found = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|_| "Couldn't check for updates.")?;
-    let update = found.ok_or("Yepbar is up to date.")?;
-    desk.log.line(&format!("installing {}", update.version));
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|_| "The update didn't install. Nothing was changed.")?;
-    app.restart()
+pub async fn install_update(app: AppHandle) -> Answer<()> {
+    update::install(&app, false).await
 }
