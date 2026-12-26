@@ -1,5 +1,5 @@
 //! The running app's state, and what connects the core to the desktop.
-use crate::{secrets, system::Change, toast, toast::Toast, windows_ui};
+use crate::{secrets, system::Change, toast, toast::Toast, update, windows_ui};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -27,7 +27,7 @@ pub struct Ui {
     /// The row to show, and a number that changes so the same row can be asked for twice.
     pub focus: Option<(String, u32)>,
     pub notice: Option<String>,
-    pub update: Option<String>,
+    pub update: Option<update::Offer>,
 }
 
 pub struct Desk {
@@ -284,7 +284,7 @@ pub fn run_loops(app: &AppHandle) {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
             if handle.state::<Desk>().settings().app.check_for_updates {
-                let _ = crate::commands::look_for_update(&handle).await;
+                let _ = update::look(&handle).await;
             }
             tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
         }

@@ -1,10 +1,10 @@
 {
   "identifier": "panel",
-  "description": "Shows items and asks for actions. It can't read or change settings.",
+  "description": "Shows items and asks for actions. It can install an update. It can't read or change settings.",
   "windows": ["panel"],
   "permissions": [
     "core:event:allow-listen", "core:event:allow-unlisten",
     "allow-view", "allow-refresh", "allow-open-action", "allow-cancel-action", "allow-confirm-action", "allow-open-link",
-    "allow-close-panel", "allow-set-pinned", "allow-open-settings", "allow-resume"
+    "allow-close-panel", "allow-set-pinned", "allow-open-settings", "allow-resume", "allow-install-update"
   ]
 }

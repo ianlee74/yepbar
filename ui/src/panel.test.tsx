@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { expect, test } from "vitest";
 import { setBridge, type View } from "./bridge";
 import { dialog, gate, mock, pr, run, view } from "./mock";
-import { ago, elapsed, Panel } from "./panel";
+import { ago, clock, elapsed, Panel } from "./panel";
 
 async function show(v: View = view()) {
   const m = mock(v);
@@ -122,7 +122,7 @@ test("cancelling returns the keyboard to the button", async () => {
 
 test("the dialog can't be confirmed while checking, after a refusal, and warns about a change", async () => {
   const { m, user, change } = await show(view({ dialog: dialog({ checking: true, id: "", plan: null }) }));
-  await user.click(screen.getByRole("button", { name: "Complete" }));
+  await user.click(await screen.findByRole("button", { name: "Complete" }));
   await change(view({ dialog: dialog({ id: "", plan: null, error: "That PR is a draft." }) }));
   expect(screen.getByRole("alert").textContent).toBe("That PR is a draft.");
   expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Complete" })).toBeNull();
@@ -143,13 +143,44 @@ test("Esc closes the panel", async () => {
   expect(sent(m, "close_panel")).toHaveLength(1);
 });
 
+test("an update counts down in the title bar, and a click installs it once", async () => {
+  const update = { version: "9.9.9", at: Date.now() + 272_000, installing: false };
+  const { m, user, change } = await show(view({}, { update }));
+  const button = within(screen.getByRole("banner")).getByRole("button", { name: /^Update 4:3[12]$/ });
+  expect(button.title).toContain("Yepbar 9.9.9");
+  await user.click(button);
+  expect(sent(m, "install_update")).toHaveLength(1);
+  await change(view({}, { update: { ...update, installing: true } }));
+  await user.click(screen.getByRole("button", { name: "Updating…" }));
+  expect(sent(m, "install_update")).toHaveLength(1);
+});
+
+test("an update that waits to be asked has no countdown, and a failure says why", async () => {
+  const { m, user } = await show(view({}, { update: { version: "9.9.9", at: null, installing: false } }));
+  m.answers.install_update = () => Promise.reject("The update didn't install. Nothing was changed.");
+  await user.click(screen.getByRole("button", { name: "Update" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("didn't install");
+});
+
+test("as a window, the header is the title bar", async () => {
+  const { m, user, change } = await show(view({}, { window: true }));
+  expect(screen.getByRole("banner").className).toBe("title-bar");
+  await user.click(screen.getByRole("button", { name: "Minimize" }));
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(sent(m, "close_panel")).toHaveLength(2);
+  await change(view());
+  expect(screen.queryByRole("button", { name: "Minimize" })).toBeNull();
+  expect(screen.getByRole("banner").className).toBe("");
+});
+
 test("times read as asked", () => {
   expect([elapsed(12 * 60000), elapsed(65 * 60000), elapsed(-5)]).toEqual(["12m", "1h 05m", "0m"]);
+  expect([clock(300_000), clock(61_000), clock(8_200), clock(-5)]).toEqual(["5:00", "1:01", "0:09", "0:00"]);
   expect([ago(4000), ago(600000)]).toEqual(["4 s", "10 min"]);
 });
 
 test("has no accessibility faults a tool can find", async () => {
-  await show(view({ dialog: null, notes: [{ account: "Contoso", text: "x", signIn: false }] }));
+  await show(view({ dialog: null, notes: [{ account: "Contoso", text: "x", signIn: false }] }, { window: true, update: { version: "9.9.9", at: Date.now() + 60_000, installing: false } }));
   const found = await axe.run(document.body, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
   expect(found.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 });

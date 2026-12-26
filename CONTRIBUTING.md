@@ -11,7 +11,7 @@ pnpm dev
 
 If the path to your checkout is long, set `CARGO_TARGET_DIR` to a short folder such as `C:\tmp\yepbar`.
 
-To work on the interface alone, run `pnpm --dir ui dev` and open http://localhost:5174. It uses made-up data. Add `#settings` for settings, or `?first#settings` for the first run.
+To work on the interface alone, run `pnpm --dir ui dev` and open http://localhost:5174. It uses made-up data. Add `#settings` for settings, `?first#settings` for the first run, or `?update` for the panel as a window with an update.
 
 ## Layout
 

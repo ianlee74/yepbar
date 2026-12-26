@@ -224,7 +224,7 @@ Off by default. Some teams require a bot comment on a PR as evidence of testing.
 
 Opens on tray click, by the taskbar, about 390 px wide, scrolling. Esc or losing focus closes it, unless a confirm dialog is open. Dark and light themes, following Windows. It can be pinned open.
 
-**Header:** title, "Updated {n} s ago" (plus "· stale"), refresh, settings. Below it, notes: read errors as `Couldn't read PRs/pipelines: {reason} (showing the last read)`, and sign-in messages.
+**Header:** icon, title, "Updated {n} s ago" (plus "· stale"), an update button when there is one (section 12), refresh, settings. With the taskbar button on Windows, the header is also the title bar: it moves the window, a double click fills the screen, and it has minimize and close, which both minimize. Below it, notes: read errors as `Couldn't read PRs/pipelines: {reason} (showing the last read)`, and sign-in messages.
 
 **Section "Waiting on me (n)"** comes first, then **"Pull requests (n)"** and **"Pipelines (n)"**. Empty texts: `No active PRs`, `No pipelines running or queued`, `Loading…` before the first read. With several sources, each row shows its project, plus the account when there is more than one. Filters for account, source and repository are remembered. They never change the count or notifications.
 
@@ -310,7 +310,7 @@ Offer an optional reminder every N minutes while something waits (off by default
 
 With several accounts, a problem with one adds a small warning mark to the icon but keeps the count. The signed-out and can't-reach icons appear only when no account is working.
 
-**Optional taskbar button:** a normal window that minimizes to the taskbar, with the count as an overlay icon and one flash when an approval arrives. Tauri provides the overlay on Windows. Reapply it when Explorer restarts.
+**Optional taskbar button:** a normal window that minimizes to the taskbar, with the count as an overlay icon and one flash when an approval arrives. An update that is counting down keeps it highlighted. Tauri provides the overlay on Windows. Reapply it when Explorer restarts.
 
 **Single instance:** starting the app again opens the running app's panel. Don't run elevated, because Windows notifications can fail there.
 
@@ -353,6 +353,7 @@ Settings pages: Accounts, Sources, Rules, Notifications, General, About. Everyth
 ## 12. Installing and updating
 
 - A per-user installer that needs no administrator rights, published on GitHub Releases with checksums, then winget.
+- An update that is found shows an **Update** button in the header with a 5-minute countdown, then installs and restarts by itself. Clicking the button installs it at once. It waits while an action is finishing, a confirm dialog is open or settings are open. If it fails, the button stays and the next check starts a new countdown. With automatic updates off, nothing is checked or installed until asked.
 - Tauri updates must be signed with the project's own update key. Losing that key means existing installs can't update, so back it up outside the repository.
 - Windows code signing is separate. Without it, SmartScreen warns people on install. A polished release should be signed.
 - README, contributing guide, security policy, issue templates, and a statement of every host contacted.

@@ -50,7 +50,7 @@ You need an Azure DevOps Services organization (`dev.azure.com`), and Windows 11
 2. Open Yepbar, allow its notifications, and follow the setup steps. Its tick is in the menu bar.
 3. To keep approval notifications on screen until you answer, choose the persistent style for Yepbar in System Settings, under Notifications.
 
-Yepbar updates itself when you say so. Updates install only if they are signed with the project's key.
+Yepbar updates itself 5 minutes after it finds a new version, or sooner if you click **Update**. To stop that, turn off "Update automatically" in Settings, under About. Updates install only if they are signed with the project's key.
 
 ## Signing in
 
