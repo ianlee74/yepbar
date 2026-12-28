@@ -233,7 +233,7 @@ Opens on tray click, by the taskbar, about 390 px wide, scrolling. Esc or losing
 - `{author} → {target branch} · #{work item}` (link)
 - Tags: `Draft`; my vote (`You approved`, `You approved with suggestions`, `You are waiting for the author`, `You rejected`); `Auto-complete`; each issue in its tone
 - Expanded: the issues as a list with links, or `No issues`
-- Buttons: **Approve** when my vote is below 10, my own PRs and drafts included. **Complete** when it can complete
+- Buttons: **Approve** when my vote is below 10, my own PRs and drafts included. **Complete** when it can complete. Buttons are filled when the PR waits on me; Complete is also filled whenever there is no Approve beside it
 
 **Run row**
 - State dot, pipeline name, `#{run number}` (link)

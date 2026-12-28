@@ -53,13 +53,15 @@ function Dot({ state, stale }: { state: State; stale: boolean }) {
 
 function Buttons({ row, about, buttons, act }: { row: string; about: string; buttons: RowButton[]; act: (key: string, action: Action) => void }) {
   if (!buttons.length) return null;
+  const approvable = buttons.some((b) => b.action === "approvePr");
+  const look = (action: Action) => (action === "rejectGate" ? "danger" : action === "completePr" && !approvable ? "primary filled" : "primary");
   const why = [...new Set(buttons.filter((b) => b.off && !b.busy).map((b) => b.off))];
   return (
     <div className="actions">
       {buttons.map((b) => (
         // Not `disabled`: that would drop the keyboard focus when a refresh turns it off.
         <button
-          key={b.action} type="button" className={b.action === "rejectGate" ? "danger" : "primary"} aria-disabled={!!b.off}
+          key={b.action} type="button" className={look(b.action)} aria-disabled={!!b.off}
           aria-label={`${b.label} ${about}`} title={b.off ?? undefined} onClick={() => !b.off && act(row, b.action)}
         >
           {b.label}
