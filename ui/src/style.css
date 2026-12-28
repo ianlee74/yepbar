@@ -19,8 +19,8 @@ button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; b
 button:hover { border-color: var(--soft); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 button.primary { background: var(--main); color: var(--on-main); border-color: var(--main); font-weight: 600; }
-/* Only what waits on me gets a filled button. */
-.row:not([data-waiting]) button.primary { background: transparent; color: inherit; border-color: var(--soft); }
+/* Only what waits on me gets a filled button, and Complete when there is no Approve beside it. `:where` keeps the disabled look below winning. */
+.row:not([data-waiting]) button.primary:where(:not(.filled)) { background: transparent; color: inherit; border-color: var(--soft); }
 button.danger { color: var(--red); border-color: var(--red); font-weight: 600; }
 button[aria-disabled="true"], .row button.primary[aria-disabled="true"] { background: transparent; color: var(--soft); border: 1px dashed var(--line); font-weight: 400; cursor: default; }
 button.link { padding: 0; border: 0; background: none; color: var(--link); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; text-align: start; }

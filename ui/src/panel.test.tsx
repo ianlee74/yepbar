@@ -96,6 +96,15 @@ test("nothing is written without the dialog, and a double click confirms once", 
   expect(sent(m, "confirm_action")).toEqual([["confirm_action", { id: "one", comment: "" }]]);
 });
 
+test("Complete is filled only when there is no Approve beside it", async () => {
+  const [approve, complete] = [pr(4821).buttons[0]!, view().snapshot.prs.find((p) => p.number === "4809")!.buttons[0]!];
+  await show(view({ prs: [pr(1, { buttons: [complete] }), pr(2, { buttons: [approve, complete] })] }));
+  const filled = (name: string) => screen.getByRole("button", { name }).classList.contains("filled");
+  expect(filled("Complete shop-api #1")).toBe(true);
+  expect(filled("Complete shop-api #2")).toBe(false);
+  expect(filled("Approve shop-api #2")).toBe(false);
+});
+
 test("rejecting needs a reason", async () => {
   const { m, user } = await show();
   await user.click(screen.getByRole("button", { name: /^Reject shop-deploy/ }));
