@@ -19,7 +19,7 @@ export const view = (more: Partial<View["snapshot"]> = {}, top: Partial<View> = 
   const prs = more.prs ?? [
     pr(4821, { title: "Retry card payments when the bank times out", state: "next", waiting: true, workItem: "1203", workItemUrl: "https://dev.azure.com/contoso/wi/1203", issues: [{ text: "2 unresolved threads", tone: "amber", url: null }] }),
     pr(4817, { title: "<img src=x onerror=alert(1)> Upgrade the web framework", state: "stopped", repo: "shop-web", issues: [{ text: "Build failed: CI", tone: "red", url: "https://dev.azure.com/contoso/build/1" }], myReview: "rejected" }),
-    pr(4809, { title: "Show delivery dates in the basket", state: "done", buttons: [button("completePr", "Complete")], myReview: "approved", autoComplete: true }),
+    pr(4809, { title: "Show delivery dates in the basket", state: "done", waiting: true, buttons: [button("completePr", "Complete")], myReview: "approved", autoComplete: true }),
     pr(4799, { title: "Try the new search", draft: true, project: "Platform", repo: "search" }),
   ];
   const runs = more.runs ?? [gate(1), gate(2, { waiting: false, waitsOn: ["Release approvers"], buttons: [], label: "Waiting on approval: Staging (Verify)" }), run(3), run(4, { state: "stopped", label: "Stage failed: Test" }), run(5, { state: "not-started", label: "Queued" })];

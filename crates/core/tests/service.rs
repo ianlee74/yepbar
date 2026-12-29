@@ -19,6 +19,7 @@ struct Fake {
     fail: Mutex<Option<ReadError>>,
     outcome: Mutex<Option<Outcome>>,
     hang: Mutex<bool>,
+    mergeable: Mutex<bool>,
     plan: Mutex<Option<Result<Plan, String>>>,
 }
 #[async_trait]
@@ -41,7 +42,7 @@ impl Provider for Fake {
         sleep(slow).await;
         self.active.fetch_sub(1, SeqCst);
         let fail = self.fail.lock().unwrap().clone();
-        let pr = Pr { key: "made-up/a1/pr/1".into(), number: "1".into(), asked_directly: true, head_commit: "c".into(), ..Pr::default() };
+        let pr = Pr { key: "made-up/a1/pr/1".into(), number: "1".into(), asked_directly: true, head_commit: "c".into(), mergeable: *self.mergeable.lock().unwrap(), ..Pr::default() };
         fn or<T>(f: &Option<ReadError>, v: T) -> ReadResult<T> {
             f.clone().map_or(Ok(v), Err)
         }
@@ -102,7 +103,7 @@ async fn passes_never_overlap_and_a_refresh_runs_one_more() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn details_are_read_only_while_the_panel_is_open() {
+async fn a_closed_panel_reads_details_only_for_prs_that_may_complete() {
     let fake = Arc::new(Fake::default());
     let s = start(&fake);
     go(65_000).await;
@@ -110,6 +111,10 @@ async fn details_are_read_only_while_the_panel_is_open() {
     s.set_panel_open(true);
     go(500).await;
     assert_eq!(fake.details.load(SeqCst), 1);
+    s.set_panel_open(false);
+    *fake.mergeable.lock().unwrap() = true;
+    go(35_000).await;
+    assert_eq!(fake.details.load(SeqCst), 2);
 }
 
 #[tokio::test(start_paused = true)]

@@ -54,6 +54,8 @@ async fn a_blocked_approver_cannot_act() {
 async fn reviewers_match_directly_and_through_groups() {
     let (fake, _, p) = setup().await;
     let group = |vote: i64| json!({ "id": "GRP-OK", "vote": vote, "isContainer": true });
+    // Still running, so none waits on me only because I could complete it.
+    fake.edit(|d| (101..=111).filter(|n| *n != 103).for_each(|n| drop(d.policies.insert(n, vec![policy("CI", "running", true, Some(1))]))));
     fake.pr(101, |p| p["reviewers"] = json!([{ "id": "ME-ID", "vote": 0 }]));
     fake.pr(103, |p| p["reviewers"] = json!([group(0)]));
     fake.pr(104, |p| p["reviewers"] = json!([group(10)]));

@@ -18,10 +18,10 @@ const sent = (m: ReturnType<typeof mock>, command: string) => m.calls.filter((c)
 
 test("shows each item once, with what waits on me first", async () => {
   await show();
-  const mine = screen.getByRole("region", { name: "Waiting on me (2)" });
-  expect(within(mine).getAllByRole("listitem").filter((l) => l.dataset.key).map((l) => l.dataset.key)).toEqual(["ado/a1/approval/1", "ado/a1/pr/4821"]);
+  const mine = screen.getByRole("region", { name: "Waiting on me (3)" });
+  expect(within(mine).getAllByRole("listitem").filter((l) => l.dataset.key).map((l) => l.dataset.key)).toEqual(["ado/a1/approval/1", "ado/a1/pr/4821", "ado/a1/pr/4809"]);
   expect(document.querySelectorAll("[data-key]")).toHaveLength(9);
-  expect(screen.getByRole("region", { name: "Pull requests (3)" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Pull requests (2)" })).toBeTruthy();
 });
 
 test("text from the platform is never markup", async () => {
@@ -63,7 +63,7 @@ test("others' approvals name who they wait on and have no buttons", async () => 
 test("filters hide rows but not the count, and are remembered", async () => {
   const { user } = await show();
   await user.selectOptions(screen.getByRole("combobox", { name: "Filter by repository" }), "search");
-  expect(screen.getByRole("heading", { name: "Waiting on me (2)" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Waiting on me (3)" })).toBeTruthy();
   expect(screen.getByText("Hidden by your filters")).toBeTruthy();
   expect(document.querySelectorAll("[data-key]")).toHaveLength(1);
   expect(JSON.parse(localStorage.getItem("filters")!).repo).toBe("search");

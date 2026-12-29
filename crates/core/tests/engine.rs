@@ -162,13 +162,47 @@ fn optional_events_use_details() {
     e.apply_watch("a1", prs(vec![]), T);
     let mine = Pr { mine: true, ..pr(1) };
     let my_run = Run { requested_by_me: true, ..run("5", true) };
-    assert_eq!(e.background_detail("a1"), (true, true));
     assert!(e.apply_watch("a1", read("s1", Ok(vec![mine.clone()]), Ok(vec![my_run.clone()]), Ok(vec![])), T).is_empty());
+    assert_eq!(e.background_items("a1"), (vec![mine.clone()], vec![my_run.clone()]));
     let mut d = detail(&mine, vec![]);
     d.stages.insert(my_run.key.clone(), Some("Test".into()));
     assert_eq!(titles(&e.apply_detail("a1", d.clone(), T)), ["Ready to complete: r1 #1", "Stage failed: Test"]);
     assert!(e.apply_detail("a1", d, T).is_empty());
+}
+
+#[test]
+fn a_pr_i_can_complete_waits_on_me_without_notifying() {
+    let mut e = warm();
+    let p = Pr { asked_directly: false, ..pr(1) };
+    let never = [Pr { draft: true, ..pr(2) }, Pr { conflict: true, ..pr(3) }, Pr { mergeable: false, ..pr(4) }].map(|p| Pr { asked_directly: false, ..p });
+    let all = || prs([p.clone()].into_iter().chain(never.clone()).collect());
+    e.apply_watch("a1", all(), T);
+    assert_eq!((e.counts(), e.background_items("a1").0), ((0, 0), vec![p.clone()]), "its checks are read with the panel closed");
+    let ci = |state| detail(&p, vec![Check { name: "CI".into(), state, blocking: true, build_url: None }]);
+    e.apply_detail("a1", ci(CheckState::Running), T);
     assert_eq!(e.counts(), (0, 0));
+    assert!(e.apply_detail("a1", ci(CheckState::Passed), T).is_empty());
+    let row = e.snapshot(T).prs.into_iter().find(|r| r.number == "1").unwrap();
+    assert_eq!((e.counts(), row.waiting, row.state), ((1, 0), true, State::Done));
+    e.apply_watch("a1", read("s1", down(), Ok(vec![]), Ok(vec![])), T);
+    assert_eq!(e.counts(), (1, 0), "a failed read keeps it");
+
+    // My review and the Complete button are still one PR.
+    let asked = pr(1);
+    e.apply_watch("a1", prs(vec![asked]), T);
+    assert_eq!(e.counts(), (1, 0));
+    e.apply_watch("a1", prs(vec![Pr { head_commit: "c2".into(), ..p.clone() }]), T);
+    assert_eq!(e.counts(), (0, 0), "new commits need new checks");
+
+    e.apply_watch("a1", all(), T);
+    assert_eq!(e.counts(), (1, 0));
+    let mut s = settings();
+    s.accounts[0].read_only = true;
+    e.set_settings(s);
+    assert_eq!((e.counts(), e.background_items("a1").0.len()), ((0, 0), 0), "no button on a read-only account");
+    e.set_settings(settings());
+    e.set_capabilities("a1", Capabilities { complete: false, ..caps() });
+    assert_eq!((e.counts(), e.background_items("a1").0.len()), ((0, 0), 0));
 }
 
 #[test]

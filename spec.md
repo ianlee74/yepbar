@@ -107,7 +107,7 @@ A nightly job also runs every test on macOS and tries the packaged Mac app, if `
 | Identify | Who I am, and the groups I'm in |
 | Discover | Sources that can be added |
 | Watch | PRs, runs and approvals. Cheap enough to run all day |
-| Detail | Checks, threads, work items and stages, for the open panel |
+| Detail | Checks, threads, work items and stages, for the open panel and for PRs that may be ready to complete |
 | Prepare an action | A fresh check, returning exactly what would happen, or a refusal |
 | Execute an action | Done, queued, refused with a reason, or **unknown** |
 
@@ -134,8 +134,8 @@ The merge-queue and review-search rows come from summarized pages. Confirm them 
 
 ## 5. Polling
 
-- **Watch pass:** every 30 s per account (minimum 15 s), always. It covers the count and the default notifications.
-- **Detail pass:** every 30 s while the panel is open, and at once when it opens. At most 4 requests at a time per account.
+- **Watch pass:** every 30 s per account (minimum 15 s), always. It covers the default notifications and most of the count.
+- **Detail pass:** every 30 s while the panel is open, and at once when it opens. While it is closed, only for PRs that nothing but their checks could stop from completing, because those count, and for the optional notifications. At most 4 requests at a time per account.
 - Never two passes at once for one account. A refresh requested during a pass runs one more afterwards.
 - Honour `Retry-After` even on a successful response. Slow down when the platform reports little allowance left. On 429 or repeated failures, back off up to 5 minutes and say so.
 - Every 2 minutes while the session is locked. Refresh on unlock, resume from sleep, and network return.
@@ -167,7 +167,11 @@ Unit-test each one.
 
 Check issues link to their build, and gate issues to their run. A run belongs to a PR when its branch is the PR's merge ref or source branch, and its repository matches when the run names one.
 
-**Waiting on me:** signed in, not a draft, in scope, and my review is still needed.
+**Waiting on me:** my review is still needed, or the PR shows a **Complete** button.
+
+*Complete:* any PR that can complete, whatever the scope or my vote, unless the account is read-only. It counts and is listed under "Waiting on me", but only the optional "ready to complete" notification tells about it. It keeps counting while the platform works on it.
+
+*Review:* signed in, not a draft, in scope, and:
 
 | My review so far | Waiting? |
 |---|---|
@@ -185,7 +189,7 @@ This is deliberately stricter than the original panel, whose count would never h
 **State,** first match wins:
 
 1. `stopped` (red): conflict, or a failed blocking policy
-2. `next` (amber): waiting on me, or a gate is pending on its run
+2. `next` (amber): waiting on my review, or a gate is pending on its run
 3. `in-progress` (blue): a blocking policy is running or queued
 4. `done` (green): can complete
 5. `not-started` (grey)
@@ -286,9 +290,9 @@ If the app closes while a result is unknown, the hold is restored on restart, an
 
 | Event | Default |
 |---|---|
-| A PR starts waiting on me | on |
+| A PR starts waiting on my review | on |
 | An approval I can act on starts waiting | on, more prominent |
-| A PR I created is ready to complete | off (it needs policy reads in the background) |
+| A PR I created is ready to complete | off |
 | A stage failed in a run I queued | off (it needs timeline reads in the background) |
 | Sign-in has stopped working | on, once per episode |
 
@@ -415,7 +419,7 @@ Each line is at least one automated test unless marked *manual*. Ticked lines pa
 - [x] 401 on a read: one fresh token, one retry, then an error
 - [ ] Token reused for up to 10 minutes; writes always get a fresh one. *Tested except the 10-minute limit itself*
 - [x] `Retry-After` is honoured; passes never overlap; a refresh during a pass runs one more
-- [x] With the panel closed, no per-PR detail requests are sent
+- [x] With the panel closed, per-PR detail requests are sent only for PRs that may be ready to complete
 
 **Actions**
 - [x] Every action needs a confirm; reject without a reason sends nothing
