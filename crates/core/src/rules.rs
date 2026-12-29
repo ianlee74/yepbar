@@ -33,6 +33,7 @@ pub struct Issue {
     pub url: Option<String>,
 }
 
+/// Whether my review is needed. A PR I can complete also waits on me, but that needs its checks.
 pub fn waiting(pr: &Pr, rules: &Rules, new_commits: bool) -> bool {
     if pr.draft {
         return false;
@@ -50,10 +51,13 @@ pub fn waiting(pr: &Pr, rules: &Rules, new_commits: bool) -> bool {
         }
 }
 
+/// Whether only the checks can still stop it.
+pub fn may_complete(pr: &Pr) -> bool {
+    !pr.draft && !pr.conflict && pr.mergeable
+}
+
 pub fn can_complete(pr: &Pr, detail: Option<&PrDetail>) -> bool {
-    !pr.draft
-        && !pr.conflict
-        && pr.mergeable
+    may_complete(pr)
         && detail.and_then(|d| d.checks.as_ref()).is_some_and(|c| c.iter().all(|c| !c.blocking || c.state == CheckState::Passed))
 }
 

@@ -275,14 +275,9 @@ impl Service {
         let events = self.engine().apply_watch(account, read, now_ms());
         self.publish(events);
 
-        let (ready, stages) = self.engine().background_detail(account);
         let open = self.panel_open.load(Ordering::SeqCst);
-        if !failed && (open || ready || stages) && !self.engine().is_signed_out(account) {
-            let (mut prs, mut runs) = self.engine().items(account);
-            if !open {
-                prs.retain(|p| ready && p.mine);
-                runs.retain(|r| stages && r.requested_by_me);
-            }
+        let (prs, runs) = if open { self.engine().items(account) } else { self.engine().background_items(account) };
+        if !failed && (open || !prs.is_empty() || !runs.is_empty()) && !self.engine().is_signed_out(account) {
             let detail = provider.detail(&prs, &runs).await;
             let events = self.engine().apply_detail(account, detail, now_ms());
             self.publish(events);

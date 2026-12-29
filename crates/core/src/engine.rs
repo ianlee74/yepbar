@@ -227,9 +227,14 @@ impl Engine {
         (prs, runs)
     }
 
-    /// The optional notifications need details even while the panel is closed.
-    pub fn background_detail(&self, account: &str) -> (bool, bool) {
-        self.sources_of(account).map(|s| self.settings.rules_for(s)).fold((false, false), |(p, r), x| (p || x.notify_ready, r || x.notify_stage_failed))
+    /// What needs details even while the panel is closed: PRs I may be able to complete, for the count, and the optional notifications.
+    pub fn background_items(&self, account: &str) -> (Vec<Pr>, Vec<Run>) {
+        let (ready, stages) = self.sources_of(account).map(|s| self.settings.rules_for(s)).fold((false, false), |(p, r), x| (p || x.notify_ready, r || x.notify_stage_failed));
+        let completes = self.accounts.get(account).is_some_and(|a| a.capabilities.complete) && self.settings.accounts.iter().any(|a| a.id == account && !a.read_only);
+        let (mut prs, mut runs) = self.items(account);
+        prs.retain(|p| ready && p.mine || completes && rules::may_complete(p));
+        runs.retain(|r| stages && r.requested_by_me);
+        (prs, runs)
     }
 
     pub fn apply_watch(&mut self, account: &str, read: WatchRead, now: i64) -> Vec<Event> {
@@ -709,7 +714,9 @@ impl Engine {
                     }
                     let detail = Self::detail(state, p);
                     let gates: Vec<&Approval> = l.approvals.items.iter().filter(|a| rules::run_belongs(p, &a.project_id, &gate_branch(a), gate_repo(a).as_deref())).collect();
-                    let waiting = rules::waiting(p, &rules, self.new_commits(p));
+                    let review = rules::waiting(p, &rules, self.new_commits(p));
+                    let completable = state.capabilities.complete && !account.read_only && rules::can_complete(p, detail);
+                    let waiting = review || completable;
                     let why = off(stale_prs, "Can't confirm this PR is still open");
                     let caps = &state.capabilities;
                     let mut buttons = vec![];
@@ -718,7 +725,7 @@ impl Engine {
                             buttons.push(self.button(&p.key, Action::ApprovePr, why.clone()));
                         }
                         let completing = self.saved.holds.contains_key(&Action::CompletePr.hold_key(&p.key));
-                        if caps.complete && (completing || rules::can_complete(p, detail)) {
+                        if caps.complete && (completing || completable) {
                             buttons.push(self.button(&p.key, Action::CompletePr, why));
                         }
                     }
@@ -741,7 +748,7 @@ impl Engine {
                         work_item: linked.map(|w| w.id.clone()).or_else(|| rules::ticket(p, &rules)),
                         work_item_url: linked.map(|w| w.url.clone()),
                         issues: rules::issues(p, detail, &gates, &rules, signed_out.is_some()),
-                        state: rules::pr_state(p, detail, waiting, !gates.is_empty()),
+                        state: rules::pr_state(p, detail, review, !gates.is_empty()),
                         waiting,
                         stale: stale_prs || signed_out.is_some(),
                         buttons,

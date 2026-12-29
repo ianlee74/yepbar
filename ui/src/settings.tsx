@@ -78,7 +78,7 @@ export function RuleFields({ base, own, set, part }: { base: Rules; own?: Overri
       <>
         {wrap(["notifyPr"], <Check label="A PR starts waiting on me" value={now.notifyPr} set={(notifyPr) => change({ notifyPr })} />)}
         {wrap(["notifyApproval"], <Check label="An approval I can act on starts waiting" value={now.notifyApproval} set={(notifyApproval) => change({ notifyApproval })} />)}
-        {wrap(["notifyReady"], <Check label="A PR I created is ready to complete" hint="Reads the checks of your PRs in the background." value={now.notifyReady} set={(notifyReady) => change({ notifyReady })} />)}
+        {wrap(["notifyReady"], <Check label="A PR I created is ready to complete" value={now.notifyReady} set={(notifyReady) => change({ notifyReady })} />)}
         {wrap(["notifyStageFailed"], <Check label="A stage failed in a run I queued" hint="Reads your runs' stages in the background." value={now.notifyStageFailed} set={(notifyStageFailed) => change({ notifyStageFailed })} />)}
       </>
     );
