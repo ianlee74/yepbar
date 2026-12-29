@@ -267,6 +267,8 @@ Comments are trimmed and at most 1,000 characters. Esc cancels and focus returns
 
 **Then re-check against the platform with a fresh token, and only then write.** The row on screen is never trusted.
 
+The dialog's own check also reads the item again, but reuses the app's sign-in when it has one, so that its button is ready quickly.
+
 The Complete dialog also shows the merge strategy, whether the source branch will be deleted, and whether linked work items will be completed. If the re-check gives a different answer from the dialog, ask again.
 
 Policy bypass is never used, whatever the PR's own options say.

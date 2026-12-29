@@ -416,8 +416,8 @@ impl Provider for AzureDevOps {
     }
 
     async fn prepare(&self, target: &Target) -> Result<Plan, String> {
-        let header = self.client.fresh_header().await?;
-        self.check(target, &header).await.map(|c| c.plan)
+        // Nothing is sent from here. `execute` checks again with a fresh sign-in.
+        self.check(target, None).await.map(|c| c.plan)
     }
 
     async fn execute(&self, target: &Target, plan: &Plan, comment: &str) -> Outcome {

@@ -1,9 +1,11 @@
 //! The four writes. Each reads Azure DevOps again with a fresh sign-in before it sends anything.
+//! The check that fills the confirm dialog reads the same things, but may reuse the app's sign-in: starting the Azure CLI is slow.
 use crate::{
     client::enc,
     map::{branch, text},
     AzureDevOps,
 };
+use futures::future::join;
 use reqwest::Method;
 use serde_json::{json, Value};
 use yepbar_core::{
@@ -50,7 +52,8 @@ fn allowed_strategy(policies: &Value, repo: &str, target: &str) -> Option<&'stat
 }
 
 impl AzureDevOps {
-    pub(crate) async fn check(&self, t: &Target, header: &str) -> Result<Checked, String> {
+    /// `header` is the fresh sign-in of a write. Without it, the app's own sign-in and identity are used, but everything else is still read again.
+    pub(crate) async fn check(&self, t: &Target, header: Option<&str>) -> Result<Checked, String> {
         match t.action {
             Action::ApprovePr => self.check_vote(t, header).await,
             Action::CompletePr => self.check_complete(t, header).await,
@@ -63,7 +66,7 @@ impl AzureDevOps {
             Ok(h) => h,
             Err(e) => return Outcome::Refused(e),
         };
-        let mut checked = match self.check(t, &header).await {
+        let mut checked = match self.check(t, Some(&header)).await {
             Ok(c) => c,
             Err(e) => return Outcome::Refused(e),
         };
@@ -76,9 +79,9 @@ impl AzureDevOps {
         self.client.write(checked.method, &checked.url, &header, &checked.body).await
     }
 
-    async fn active_pr(&self, t: &Target, header: &str) -> Result<(Value, String), String> {
+    async fn active_pr(&self, t: &Target, header: Option<&str>) -> Result<(Value, String), String> {
         let api = self.api(&t.project_id);
-        let pr = self.client.read(&format!("{api}/git/pullrequests/{}?api-version=7.1", enc(&t.id)), Some(header)).await.map_err(unreadable("the PR"))?;
+        let pr = self.client.read(&format!("{api}/git/pullrequests/{}?api-version=7.1", enc(&t.id)), header).await.map_err(unreadable("the PR"))?;
         if pr["status"] != "active" {
             return Err("That PR is not active any more.".into());
         }
@@ -86,11 +89,11 @@ impl AzureDevOps {
         Ok((pr, url))
     }
 
-    async fn check_vote(&self, t: &Target, header: &str) -> Result<Checked, String> {
+    async fn check_vote(&self, t: &Target, header: Option<&str>) -> Result<Checked, String> {
         let (pr, url) = self.active_pr(t, header).await?;
         // A vote can't name a commit, so a push after the question was asked has to change the plan.
         let commit = Some(text(&pr["lastMergeSourceCommit"], "commitId")).filter(|c| !c.is_empty());
-        let me = self.identity(Some(header)).await.map_err(unreadable("who you are"))?.me.id;
+        let me = self.identity(header).await.map_err(unreadable("who you are"))?.me.id;
         Ok(Checked {
             plan: Plan { commit, ..Plan::default() },
             method: Method::PUT,
@@ -99,7 +102,7 @@ impl AzureDevOps {
         })
     }
 
-    async fn check_complete(&self, t: &Target, header: &str) -> Result<Checked, String> {
+    async fn check_complete(&self, t: &Target, header: Option<&str>) -> Result<Checked, String> {
         let (pr, url) = self.active_pr(t, header).await?;
         if pr["isDraft"] == true {
             return Err("That PR is a draft.".into());
@@ -114,12 +117,13 @@ impl AzureDevOps {
             return Err("Couldn't tell which commit would be completed.".into());
         }
         let project = text(&pr["repository"]["project"], "id");
-        let checks = self.policies(&t.project_id, &project, &t.id, Some(header)).await.map_err(unreadable("the PR's policies"))?;
+        let (checks, options) = join(self.policies(&t.project_id, &project, &t.id, header), self.options(&pr, t, &t.rules, header)).await;
+        let checks = checks.map_err(unreadable("the PR's policies"))?;
         let unmet: Vec<String> = checks.into_iter().filter(|c| c.blocking && c.state != CheckState::Passed).map(|c| c.name).collect();
         if !unmet.is_empty() {
             return Err(format!("These policies aren't met: {}", unmet.join(", ")));
         }
-        let (strategy, deletes_source, completes_work_items) = self.options(&pr, t, &t.rules, header).await?;
+        let (strategy, deletes_source, completes_work_items) = options?;
         // Keep the PR's other options, such as its merge message.
         let mut options = pr["completionOptions"].as_object().cloned().unwrap_or_default();
         for gone in ["bypassReason", "squashMerge", "triggeredByAutoComplete"] {
@@ -138,7 +142,7 @@ impl AzureDevOps {
         })
     }
 
-    async fn options(&self, pr: &Value, t: &Target, rules: &Rules, header: &str) -> Result<(String, bool, bool), String> {
+    async fn options(&self, pr: &Value, t: &Target, rules: &Rules, header: Option<&str>) -> Result<(String, bool, bool), String> {
         let (source, target_ref) = (branch(&text(pr, "sourceRefName")), text(pr, "targetRefName"));
         let own = &pr["completionOptions"];
         let work_items = own["transitionWorkItems"].as_bool().unwrap_or(rules.complete_work_items);
@@ -152,16 +156,16 @@ impl AzureDevOps {
         if strategy.is_empty() {
             let repo = text(&pr["repository"], "id");
             let url = format!("{}/policy/configurations?repositoryId={}&refName={}&api-version=7.1", self.api(&t.project_id), enc(&repo), enc(&target_ref));
-            let policies = self.client.read(&url, Some(header)).await.map_err(unreadable("the branch's merge policy"))?;
+            let policies = self.client.read(&url, header).await.map_err(unreadable("the branch's merge policy"))?;
             strategy = allowed_strategy(&policies, &repo, &target_ref).map_or_else(|| rules.merge_strategy.clone(), String::from);
         }
         let delete = own["deleteSourceBranch"].as_bool().unwrap_or(rules.delete_source_branch) && !rules.is_protected(&source);
         Ok((strategy, delete, work_items))
     }
 
-    async fn check_gate(&self, t: &Target, header: &str) -> Result<Checked, String> {
-        let who = self.identity(Some(header)).await.map_err(unreadable("who you are"))?;
-        let pending = self.pending(&t.project_id, &who, Some(header)).await.map_err(unreadable("the approval"))?;
+    async fn check_gate(&self, t: &Target, header: Option<&str>) -> Result<Checked, String> {
+        let who = self.identity(header).await.map_err(unreadable("who you are"))?;
+        let pending = self.pending(&t.project_id, &who, header).await.map_err(unreadable("the approval"))?;
         let found = pending.into_iter().find(|a| a.id.eq_ignore_ascii_case(&t.id) && a.run_id == t.run_id).ok_or("That approval is not waiting on this run any more.")?;
         if !found.can_act {
             return Err(format!("You can't act on this approval. It waits on: {}", found.approvers.join(", ")));

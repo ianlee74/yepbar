@@ -181,7 +181,9 @@ impl Service {
         let (account, target) = self.engine().open_dialog(key, action, now_ms())?;
         self.host.changed();
         let provider = self.provider(&account).ok_or("That account was removed.")?;
+        let from = Instant::now();
         let result = tokio::time::timeout(ACTION_TIMEOUT, provider.prepare(&target)).await.unwrap_or_else(|_| Err("The check took too long. Nothing was sent.".into()));
+        self.log.line(&format!("check {action:?} {} {}ms", if result.is_ok() { "ok" } else { "refused" }, from.elapsed().as_millis()));
         self.engine().dialog_ready(key, action, result, false, now_ms());
         self.host.changed();
         Ok(())

@@ -9,7 +9,7 @@ Companion to [spec.md](spec.md). It holds what the Azure DevOps (ADO) module nee
 - Cache in memory only, for at most 10 minutes and only while more than 5 minutes from expiry. With no readable expiry, use the token once.
 - Drop the cache when `msal_token_cache.json`, `msal_token_cache.bin` or `azureProfile.json` changes (existence, time or size) in `$AZURE_CONFIG_DIR` or `~/.azure`.
 - On HTTP 401, or 203 (ADO's sign-in page), ask the CLI again and retry a **read** once. The CLI may return the same token, so a second failure is reported as "sign in again", mentioning the tenant.
-- Writes never use the app's cached token. Ask the CLI again for each action.
+- Writes never use the app's cached token. Ask the CLI again for each write, including the re-check just before it. The check that fills the confirm dialog may use the cached token, because it sends nothing and starting the CLI takes a second or more.
 
 **PAT.** Header: `Authorization: Basic base64(":" + pat)`, one per organization.
 
@@ -25,7 +25,7 @@ Companion to [spec.md](spec.md). It holds what the Azure DevOps (ADO) module nee
 
 ## 2. Identity and groups
 
-**Me:** `GET https://dev.azure.com/{org}/_apis/connectionData` gives `authenticatedUser.id`, `.providerDisplayName` and `.descriptor`. Cache for 5 minutes. An action always reads it fresh.
+**Me:** `GET https://dev.azure.com/{org}/_apis/connectionData` gives `authenticatedUser.id`, `.providerDisplayName` and `.descriptor`. Cache for 5 minutes. A write always reads it fresh; the confirm dialog's check may use the cached one.
 
 **My groups:** `GET https://vssps.dev.azure.com/{org}/_apis/identities?descriptors={descriptor}&queryMembership=expandedUp&api-version=7.1`, field `value[0].memberOf`.
 

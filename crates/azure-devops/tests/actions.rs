@@ -47,6 +47,27 @@ async fn writes_always_use_a_fresh_sign_in() {
     assert!(fake.writes()[1].path.ends_with("/reviewers/new-me"));
 }
 
+/// Starting the Azure CLI takes a second or more, so the dialog must not wait for it.
+#[tokio::test]
+async fn the_dialogs_check_reuses_the_sign_in_but_reads_the_item_again() {
+    let (fake, cli, p) = setup().await;
+    p.watch(&[source("s1", "a1")]).await;
+    for (t, requests) in [(on_pr(ApprovePr, 101), 1), (on_pr(CompletePr, 101), 3), (on_gate(ApproveGate, GATE_MINE, "5001"), 2)] {
+        fake.forget();
+        p.prepare(&t).await.unwrap();
+        assert_eq!((*cli.calls.lock().unwrap(), fake.requests("").len()), (1, requests), "{:?}", t.action);
+    }
+    // A sign-in that stopped working is renewed once, as for any read.
+    fake.fail("/git/pullrequests/101", 401, 1);
+    p.prepare(&on_pr(ApprovePr, 101)).await.unwrap();
+    assert_eq!(*cli.calls.lock().unwrap(), 2);
+    // Another person signed in: neither the old sign-in nor the old identity is used.
+    *cli.version.lock().unwrap() += 1;
+    fake.forget();
+    p.prepare(&on_pr(ApprovePr, 101)).await.unwrap();
+    assert_eq!((*cli.calls.lock().unwrap(), fake.requests("/connectionData").len()), (3, 1));
+}
+
 #[tokio::test]
 async fn complete_is_refused_with_nothing_sent() {
     let (fake, _, p) = setup().await;
