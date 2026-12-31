@@ -6,11 +6,19 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 use tokio::sync::Mutex;
+use yepbar_core::provider::{ReadError, ReadResult};
 
 /// Azure DevOps itself. The same for everyone.
 const RESOURCE: &str = "499b84ac-1321-427f-aa17-267ca6975798";
-const KEEP: Duration = Duration::from_secs(600);
+/// Starting the CLI is by far the heaviest thing Yepbar does, so don't do it more than needed.
+const KEEP: Duration = Duration::from_secs(3600);
+/// Older versions of the CLI don't say when a token expires. Azure DevOps refusing it ends it sooner.
+const KEEP_UNDATED: Duration = Duration::from_secs(300);
+/// How long to believe the CLI when it gives a refused token again.
+const ASKED: Duration = Duration::from_secs(20);
 const MARGIN_SECS: i64 = 300;
+/// It usually takes a second or two, but a busy computer can need far longer. Giving up early only starts it again.
+const CLI_LIMIT: Duration = Duration::from_secs(90);
 
 /// Times and sizes of the files that hold the sign-in.
 pub type Stamp = Vec<Option<(SystemTime, u64)>>;
@@ -23,7 +31,8 @@ pub struct Token {
 
 #[async_trait]
 pub trait TokenSource: Send + Sync {
-    async fn token(&self) -> Result<Token, String>;
+    /// `SignedOut` only when the user has to do something. Being slow isn't that.
+    async fn token(&self) -> ReadResult<Token>;
     /// Changes when someone signs in, out or switches account.
     fn stamp(&self) -> Stamp;
 }
@@ -39,10 +48,11 @@ fn config_dir() -> PathBuf {
 
 #[async_trait]
 impl TokenSource for AzCli {
-    async fn token(&self) -> Result<Token, String> {
+    async fn token(&self) -> ReadResult<Token> {
+        let signed_out = |t: &str| ReadError::SignedOut(t.into());
         let tenant = self.tenant.as_deref().map(str::trim).filter(|t| !t.is_empty());
         if tenant.is_some_and(|t| !t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))) {
-            return Err("The tenant in Settings isn't valid.".into());
+            return Err(signed_out("The tenant in Settings isn't valid."));
         }
         let mut cmd = tokio::process::Command::new(if cfg!(windows) { "az.cmd" } else { "az" });
         cmd.args(["account", "get-access-token", "--resource", RESOURCE, "-o", "json"]);
@@ -54,17 +64,18 @@ impl TokenSource for AzCli {
         cmd.env("PATH", format!("{}:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin", std::env::var("PATH").unwrap_or_default()));
         cmd.stdin(std::process::Stdio::null()).kill_on_drop(true);
         #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000); // No console window.
-        let out = match tokio::time::timeout(Duration::from_secs(30), cmd.output()).await {
-            Err(_) => return Err("The Azure CLI took too long to answer.".into()),
-            Ok(Err(_)) => return Err("The Azure CLI isn't installed. Install it, or use an access token instead.".into()),
-            Ok(Ok(o)) => o,
-        };
+        cmd.creation_flags(0x0800_0000 | 0x0000_4000); // No console window, and below normal priority. What it starts inherits that.
+        cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+        let missing = |_| signed_out("The Azure CLI isn't installed. Install it, or use an access token instead.");
+        let child = cmd.spawn().map_err(missing)?;
+        #[cfg(windows)]
+        let _all = crate::job::Job::holding(&child);
+        let out = tokio::time::timeout(CLI_LIMIT, child.wait_with_output()).await.map_err(|_| ReadError::Failed("the Azure CLI took too long to answer".into()))?.map_err(missing)?;
         let json: Option<serde_json::Value> = serde_json::from_slice(&out.stdout).ok().filter(|_| out.status.success());
         // The CLI's own error text can name accounts, so it isn't passed on.
         let value = json.as_ref().and_then(|j| j["accessToken"].as_str()).ok_or_else(|| match tenant {
-            Some(t) => format!("The Azure CLI isn't signed in. Run: az login --tenant {t}"),
-            None => "The Azure CLI isn't signed in. Run: az login".to_string(),
+            Some(t) => signed_out(&format!("The Azure CLI isn't signed in. Run: az login --tenant {t}")),
+            None => signed_out("The Azure CLI isn't signed in. Run: az login"),
         })?;
         Ok(Token { value: value.into(), expires_on: json.as_ref().and_then(|j| j["expires_on"].as_i64()) })
     }
@@ -76,12 +87,24 @@ impl TokenSource for AzCli {
     }
 }
 
+impl Cached {
+    fn good(&self, stamp: &Stamp) -> bool {
+        let young = match self.expires_on {
+            Some(t) => self.at.elapsed() < KEEP && t - yepbar_core::now_ms() / 1000 > MARGIN_SECS,
+            None => self.at.elapsed() < KEEP_UNDATED,
+        };
+        young && self.stamp == *stamp
+    }
+}
+
 /// Private to this module's functions; its fields can't be read from outside.
 pub struct Cached {
     header: String,
     at: Instant,
-    expires_on: i64,
+    expires_on: Option<i64>,
     stamp: Stamp,
+    /// The CLI gave the same token as before.
+    repeated: bool,
 }
 
 pub type Secret = Arc<dyn Fn() -> Option<String> + Send + Sync>;
@@ -97,30 +120,34 @@ impl Credentials {
     }
 
     /// The Authorization header. `fresh` skips the app's own cache.
-    pub async fn header(&self, fresh: bool) -> Result<String, String> {
+    pub async fn header(&self, fresh: bool) -> ReadResult<String> {
+        self.find(|_| !fresh).await
+    }
+
+    /// Another header after `refused` was. Reads run side by side, so they are often refused together:
+    /// the first asks the CLI and the rest use its answer.
+    pub async fn header_after(&self, refused: &str) -> ReadResult<String> {
+        self.find(|c| c.header != refused || c.repeated && c.at.elapsed() < ASKED).await
+    }
+
+    async fn find(&self, usable: impl Fn(&Cached) -> bool) -> ReadResult<String> {
         match self {
             Self::Pat(secret) => {
-                let pat = secret().ok_or("There is no access token saved for this account. Add one in Settings.")?;
+                let pat = secret().ok_or_else(|| ReadError::SignedOut("There is no access token saved for this account. Add one in Settings.".into()))?;
                 Ok(format!("Basic {}", base64(format!(":{pat}").as_bytes())))
             }
             Self::Cli { source, cached } => {
                 let mut cached = cached.lock().await;
                 let stamp = source.stamp();
-                if fresh {
-                    *cached = None;
+                if let Some(c) = cached.as_ref().filter(|c| c.good(&stamp) && usable(c)) {
+                    return Ok(c.header.clone());
                 }
-                if let Some(c) = cached.as_ref() {
-                    if c.stamp == stamp && c.at.elapsed() < KEEP && c.expires_on - yepbar_core::now_ms() / 1000 > MARGIN_SECS {
-                        return Ok(c.header.clone());
-                    }
-                }
-                *cached = None;
+                let old = cached.take();
                 let token = source.token().await?;
                 let header = format!("Bearer {}", token.value);
-                if let Some(expires_on) = token.expires_on {
-                    // Asking the CLI can itself rewrite its files, so look again.
-                    *cached = Some(Cached { header: header.clone(), at: Instant::now(), expires_on, stamp: source.stamp() });
-                }
+                let repeated = old.is_some_and(|c| c.header == header);
+                // Asking the CLI can itself rewrite its files, so look again.
+                *cached = Some(Cached { header: header.clone(), at: Instant::now(), expires_on: token.expires_on, stamp: source.stamp(), repeated });
                 Ok(header)
             }
         }

@@ -4,6 +4,7 @@ use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use reqwest::{header, Method, StatusCode};
 use serde_json::Value;
 use std::{
+    future::Future,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -76,7 +77,17 @@ impl Client {
     }
 
     pub async fn fresh_header(&self) -> Result<String, String> {
-        self.credentials.header(true).await
+        self.timed(self.credentials.header(true)).await.map_err(|e| e.text())
+    }
+
+    /// Notes when signing in was slow, because that means the Azure CLI had to be started.
+    async fn timed(&self, header: impl Future<Output = ReadResult<String>>) -> ReadResult<String> {
+        let from = Instant::now();
+        let result = header.await;
+        if from.elapsed() > Duration::from_millis(500) {
+            self.log.line(&format!("sign-in {} {}ms", if result.is_ok() { "ok" } else { "failed" }, from.elapsed().as_millis()));
+        }
+        result
     }
 
     pub fn wait_for(&self) -> Option<Duration> {
@@ -135,12 +146,12 @@ impl Client {
         }
         let first = match header {
             Some(h) => h.to_string(),
-            None => self.credentials.header(false).await.map_err(ReadError::SignedOut)?,
+            None => self.timed(self.credentials.header(false)).await?,
         };
         let failed = |e: reqwest::Error| ReadError::Failed(describe(&e).into());
         let mut reply = self.send(Method::GET, url, &first, None).await.map_err(failed)?;
         if reply.wants_sign_in() && header.is_none() {
-            let again = self.credentials.header(true).await.map_err(ReadError::SignedOut)?;
+            let again = self.timed(self.credentials.header_after(&first)).await?;
             reply = self.send(Method::GET, url, &again, None).await.map_err(failed)?;
         }
         if reply.wants_sign_in() {

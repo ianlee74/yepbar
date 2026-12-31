@@ -178,6 +178,37 @@ async fn tokens_are_reused_until_something_changes() {
     assert!(calls() > before + 1, "a token about to expire is not kept");
 }
 
+/// Each call starts a program that keeps a slow computer busy for seconds.
+#[tokio::test]
+async fn an_undated_token_does_not_start_the_cli_for_every_request() {
+    let (_fake, cli, p) = setup().await;
+    *cli.life.lock().unwrap() = Some(0);
+    read(&p).await;
+    read(&p).await;
+    assert_eq!(*cli.calls.lock().unwrap(), 1);
+}
+
+#[tokio::test]
+async fn a_slow_cli_is_not_a_sign_out() {
+    let (_fake, cli, p) = setup().await;
+    *cli.slow.lock().unwrap() = true;
+    assert!(matches!(read(&p).await.prs, Err(ReadError::Failed(t)) if t.contains("too long")));
+    *cli.slow.lock().unwrap() = false;
+    assert!(read(&p).await.prs.is_ok());
+}
+
+#[tokio::test]
+async fn reads_refused_together_ask_the_cli_once() {
+    for same in [false, true] {
+        let (fake, cli, p) = setup().await;
+        read(&p).await;
+        *cli.same.lock().unwrap() = same;
+        ["/git/pullrequests", "/build/builds", "/pipelines/approvals"].iter().for_each(|path| fake.fail(path, 401, 1));
+        read(&p).await;
+        assert_eq!(*cli.calls.lock().unwrap(), 2, "same token again: {same}");
+    }
+}
+
 #[tokio::test]
 async fn a_switched_account_is_followed() {
     let (fake, cli, p) = setup().await;

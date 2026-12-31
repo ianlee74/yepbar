@@ -3,6 +3,8 @@ pub mod auth;
 mod actions;
 mod address;
 mod client;
+#[cfg(windows)]
+mod job;
 mod map;
 
 pub use address::{parse_address, Address};

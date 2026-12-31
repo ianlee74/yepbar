@@ -5728,6 +5728,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "windows 0.101.0",
  "yepbar-core",
 ]
 

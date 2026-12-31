@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { call, onChange, text, type Action, type PrRow, type RowButton, type RunRow, type State, type Update, type View, mac } from "./bridge";
 import { ConfirmDialog } from "./dialog";
 import { Icon, Logo } from "./icons";
@@ -18,7 +18,7 @@ export function useTheme(theme: string | undefined) {
 function useNow(every: number) {
   const [now, set] = useState(Date.now);
   useEffect(() => {
-    const t = setInterval(() => set(Date.now()), every);
+    const t = setInterval(() => document.hidden || set(Date.now()), every);
     return () => clearInterval(t);
   }, [every]);
   return now;
@@ -74,7 +74,8 @@ function Buttons({ row, about, buttons, act }: { row: string; about: string; but
 
 type RowProps<T> = { row: T; where: string; open: boolean; toggle: (key: string) => void; act: (key: string, action: Action) => void };
 
-function Pr({ row: p, where, open, toggle, act }: RowProps<PrRow>) {
+// Drawn again only when something in it changes, not each second with the clock.
+const Pr = memo(function Pr({ row: p, where, open, toggle, act }: RowProps<PrRow>) {
   const review = REVIEWS[p.myReview];
   return (
     <li className={`row ${p.state}${p.stale ? " stale" : ""}`} data-key={p.key} data-waiting={p.waiting || undefined}>
@@ -106,9 +107,9 @@ function Pr({ row: p, where, open, toggle, act }: RowProps<PrRow>) {
       </div>
     </li>
   );
-}
+});
 
-function Run({ row: r, where, now, act }: Omit<RowProps<RunRow>, "open" | "toggle"> & { now: number }) {
+const Run = memo(function Run({ row: r, where, age, act }: Omit<RowProps<RunRow>, "open" | "toggle"> & { age: string | null }) {
   return (
     <li className={`row ${r.state}${r.stale ? " stale" : ""}`} data-key={r.key} data-waiting={r.waiting || undefined}>
       <Dot state={r.state} stale={r.stale} />
@@ -119,7 +120,7 @@ function Run({ row: r, where, now, act }: Omit<RowProps<RunRow>, "open" | "toggl
         </div>
         <div className="title">{r.label}</div>
         <div className="line small">
-          {[r.repo && r.branch ? `${r.repo}:${r.branch}` : r.branch, r.requestedBy && `queued by ${r.requestedBy}`, r.since && elapsed(now - r.since)].filter(Boolean).join(" · ")}
+          {[r.repo && r.branch ? `${r.repo}:${r.branch}` : r.branch, r.requestedBy && `queued by ${r.requestedBy}`, age].filter(Boolean).join(" · ")}
         </div>
         {r.gate && !r.waiting && (
           <div className="line small">Waits on: {r.waitsOn.join(", ") || "someone else"}. <Link url={r.url}>Open in {r.platform}</Link></div>
@@ -129,7 +130,7 @@ function Run({ row: r, where, now, act }: Omit<RowProps<RunRow>, "open" | "toggl
       </div>
     </li>
   );
-}
+});
 
 function UpdateButton({ update: u, now, failed }: { update: Update; now: number; failed: (why: string) => void }) {
   const left = u.at === null ? 0 : u.at - now;
@@ -240,7 +241,7 @@ export function Panel() {
   const where = (r: PrRow | RunRow) => (manyAccounts ? `${r.account} / ${r.project}` : manyProjects ? r.project : "");
   const waiting = s.waitingPrs + s.waitingApprovals;
   const pr = (p: PrRow) => <Pr key={p.key} row={p} where={where(p)} open={open.has(p.key)} toggle={toggle} act={act} />;
-  const run = (r: RunRow) => <Run key={r.key} row={r} where={where(r)} now={now} act={act} />;
+  const run = (r: RunRow) => <Run key={r.key} row={r} where={where(r)} age={r.since ? elapsed(now - r.since) : null} act={act} />;
   const titleBar = view.window && !mac;
   const empty = (words: string) => <p className="empty">{s.loaded ? words : "Loading…"}</p>;
 
