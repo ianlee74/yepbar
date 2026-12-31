@@ -68,8 +68,9 @@ button.title:hover { text-decoration: underline; }
 .dot.done { background: var(--dot-green); }
 .dot.not-started { background: none; border: 2px solid var(--dot-grey); }
 .dot.stale { opacity: .6; }
-.dot.in-progress:not(.stale) { animation: breathe 2s ease-in-out infinite; }
-.dot.next:not(.stale) { animation: ring 2s ease-out infinite; }
+/* A few times, not forever: an endless animation keeps the graphics card drawing for as long as the panel is open. */
+.dot.in-progress:not(.stale) { animation: breathe 2s ease-in-out 3; }
+.dot.next:not(.stale) { animation: ring 2s ease-out 3; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
 @keyframes ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dot-amber) 60%, transparent); } 70%, to { box-shadow: 0 0 0 7px transparent; } }

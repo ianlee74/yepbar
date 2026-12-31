@@ -279,16 +279,23 @@ pub struct Cli {
     pub signed_out: Arc<Mutex<bool>>,
     pub version: Arc<Mutex<u64>>,
     pub life: Arc<Mutex<Option<i64>>>,
+    pub slow: Arc<Mutex<bool>>,
+    /// Give the first token again, as the real one does until it is about to expire.
+    pub same: Arc<Mutex<bool>>,
 }
 #[async_trait]
 impl TokenSource for Cli {
-    async fn token(&self) -> Result<Token, String> {
+    async fn token(&self) -> ReadResult<Token> {
         let mut n = self.calls.lock().unwrap();
         *n += 1;
         if *self.signed_out.lock().unwrap() {
-            return Err("The Azure CLI isn't signed in. Run: az login".into());
+            return Err(ReadError::SignedOut("The Azure CLI isn't signed in. Run: az login".into()));
+        }
+        if *self.slow.lock().unwrap() {
+            return Err(ReadError::Failed("the Azure CLI took too long to answer".into()));
         }
         let life = self.life.lock().unwrap().unwrap_or(3600);
+        let n = if *self.same.lock().unwrap() { 1 } else { *n };
         Ok(Token { value: format!("{TOKEN}-{n}"), expires_on: (life > 0).then(|| yepbar_core::now_ms() / 1000 + life) })
     }
     fn stamp(&self) -> Vec<Option<(SystemTime, u64)>> {

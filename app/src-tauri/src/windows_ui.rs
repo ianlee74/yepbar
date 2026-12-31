@@ -176,7 +176,7 @@ pub fn redraw(app: &AppHandle) {
 }
 
 fn taskbar_mode(app: &AppHandle) -> bool {
-    app.state::<Desk>().settings().app.taskbar_button
+    app.state::<Desk>().service().engine().settings.app.taskbar_button
 }
 
 fn overlay(app: &AppHandle, waiting: usize) {
@@ -266,6 +266,16 @@ fn make_panel(app: &AppHandle, button: bool) -> tauri::Result<WebviewWindow> {
     }
 }
 
+/// Windows can refuse to give a window the focus when the click that asked for it is no longer recent, and then
+/// leaves it behind the others. Being on top for a moment brings it forward regardless.
+fn to_top(w: &WebviewWindow) -> tauri::Result<()> {
+    if cfg!(windows) {
+        w.set_always_on_top(true)?;
+        w.set_always_on_top(false)?;
+    }
+    Ok(())
+}
+
 /// Runs in the background, so it is safe to call from anywhere.
 pub fn open_panel(app: &AppHandle) {
     thread_do(app, "panel", |app| {
@@ -286,6 +296,9 @@ pub fn open_panel(app: &AppHandle) {
         app.state::<Desk>().ui().hidden_at = None;
         app.state::<Desk>().service().set_panel_open(true);
         w.show()?;
+        if button {
+            to_top(&w)?;
+        }
         w.set_focus()?;
         app.state::<Desk>().log.line(&format!("panel open reused={reused} ms={}", from.elapsed().as_millis()));
         app.state::<Desk>().changed();
@@ -378,6 +391,7 @@ pub fn open_settings(app: &AppHandle) {
         };
         w.unminimize()?;
         w.show()?;
+        to_top(&w)?;
         w.set_focus()
     });
 }

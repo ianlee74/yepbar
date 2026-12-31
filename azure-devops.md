@@ -6,9 +6,9 @@ Companion to [spec.md](spec.md). It holds what the Azure DevOps (ADO) module nee
 
 **Azure CLI.** Run `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 -o json`, adding `--tenant` when the account names one. The resource is ADO itself and the same for everyone. Read `accessToken` and `expires_on` (epoch seconds). Header: `Authorization: Bearer <token>`. On Windows the CLI is `az.cmd`; start it without a console window.
 
-- Cache in memory only, for at most 10 minutes and only while more than 5 minutes from expiry. With no readable expiry, use the token once.
+- Cache in memory only, for at most an hour and only while more than 5 minutes from expiry. With no readable expiry (older CLI versions), for 5 minutes. Starting the CLI is the heaviest thing the app does, so it also runs below normal priority. Give it 90 s, then end it and everything it started. Running out of time is a failed read, not a sign-out.
 - Drop the cache when `msal_token_cache.json`, `msal_token_cache.bin` or `azureProfile.json` changes (existence, time or size) in `$AZURE_CONFIG_DIR` or `~/.azure`.
-- On HTTP 401, or 203 (ADO's sign-in page), ask the CLI again and retry a **read** once. The CLI may return the same token, so a second failure is reported as "sign in again", mentioning the tenant.
+- On HTTP 401, or 203 (ADO's sign-in page), ask the CLI again and retry a **read** once. Reads refused together share one call to the CLI. The CLI may return the same token, so a second failure is reported as "sign in again", mentioning the tenant.
 - Writes never use the app's cached token. Ask the CLI again for each write, including the re-check just before it. The check that fills the confirm dialog may use the cached token, because it sends nothing and starting the CLI takes a second or more.
 
 **PAT.** Header: `Authorization: Basic base64(":" + pat)`, one per organization.

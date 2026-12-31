@@ -5,6 +5,25 @@ use crate::{
 };
 use regex::Regex;
 use serde::Serialize;
+use std::{cell::RefCell, collections::HashMap};
+
+/// Compiling a pattern costs far more than using it, and the same few run for every PR each time the panel is drawn.
+fn regex(pattern: &str) -> Option<Regex> {
+    const KEEP: usize = 64;
+    thread_local!(static SEEN: RefCell<HashMap<String, Option<Regex>>> = RefCell::default());
+    SEEN.with_borrow_mut(|seen| {
+        if let Some(r) = seen.get(pattern) {
+            return r.clone();
+        }
+        // Only editing the settings brings new ones.
+        if seen.len() >= KEEP {
+            seen.clear();
+        }
+        let r = Regex::new(pattern).ok();
+        seen.insert(pattern.into(), r.clone());
+        r
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -71,12 +90,12 @@ enum Required<'a> {
 
 fn required<'a>(pr: &Pr, threads: &'a [Thread], rules: &Rules) -> Required<'a> {
     let rule = &rules.required_comment;
-    if !rule.enabled || !Regex::new(&rule.branch_pattern).is_ok_and(|r| r.is_match(&pr.source_branch)) {
+    if !rule.enabled || !regex(&rule.branch_pattern).is_some_and(|r| r.is_match(&pr.source_branch)) {
         return Required::Off;
     }
     match threads.iter().rev().find(|t| t.last_comment.trim_end().ends_with(rule.marker.trim_end())) {
         None => Required::Missing,
-        Some(t) if Regex::new(&rule.pass_pattern).is_ok_and(|r| r.is_match(&t.last_comment)) => Required::Pass(t),
+        Some(t) if regex(&rule.pass_pattern).is_some_and(|r| r.is_match(&t.last_comment)) => Required::Pass(t),
         Some(t) => Required::NotPass(t),
     }
 }
@@ -141,7 +160,7 @@ pub fn pr_state(pr: &Pr, detail: Option<&PrDetail>, waiting: bool, gate: bool) -
 
 /// The ticket number named in the title, then in the branch.
 pub fn ticket(pr: &Pr, rules: &Rules) -> Option<String> {
-    let re = Regex::new(&rules.ticket_pattern).ok()?;
+    let re = regex(&rules.ticket_pattern)?;
     [&pr.title, &pr.source_branch].into_iter().find_map(|text| {
         let c = re.captures(text)?;
         c.iter().skip(1).flatten().next().or(c.get(0)).map(|m| m.as_str().to_string())

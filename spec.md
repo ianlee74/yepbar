@@ -246,7 +246,7 @@ Opens on tray click, by the taskbar, about 390 px wide, scrolling. Esc or losing
 - If the gate isn't mine: `Waits on: {approvers}.` and an `Open in {platform}` link
 - If it is mine: **Approve** and **Reject**
 
-**Look:** running `#4cc6ff`, waiting `#ffb21f`, stopped `#ff4040`, done `#5fd38d`, unknown `#8a8fa8`; adjust for contrast in the light theme. Running dots pulse gently; waiting dots pulse with an amber ring, but not when stale. With reduced motion on, no pulsing: use a solid amber left border. Never rely on colour alone. A disabled button always shows why.
+**Look:** running `#4cc6ff`, waiting `#ffb21f`, stopped `#ff4040`, done `#5fd38d`, unknown `#8a8fa8`; adjust for contrast in the light theme. Running dots pulse gently; waiting dots pulse with an amber ring, but not when stale. They pulse three times when they appear, then stay still, so an open panel costs nothing to draw. With reduced motion on, no pulsing: use a solid amber left border. Never rely on colour alone. A disabled button always shows why.
 
 **Accessibility:** full keyboard use, visible focus, screen-reader names. A refresh must not steal focus from a button or close an expanded row.
 
@@ -419,7 +419,7 @@ Each line is at least one automated test unless marked *manual*. Ticked lines pa
 - [x] Signed out: lists stay stale, no notification is raised, signing in recovers without a restart
 - [x] Account switch is followed on the next read
 - [x] 401 on a read: one fresh token, one retry, then an error
-- [ ] Token reused for up to 10 minutes; writes always get a fresh one. *Tested except the 10-minute limit itself*
+- [ ] Token reused for up to an hour; writes always get a fresh one. *Tested except the one-hour limit itself*
 - [x] `Retry-After` is honoured; passes never overlap; a refresh during a pass runs one more
 - [x] With the panel closed, per-PR detail requests are sent only for PRs that may be ready to complete
 

@@ -109,9 +109,11 @@ impl Service {
         if self.engine().tick(now_ms()) {
             self.publish(vec![]);
         }
+        // This runs every second, so count only when there is a reminder to give.
         let (minutes, paused, (prs, approvals)) = {
             let e = self.engine();
-            (e.settings.app.reminder_minutes, e.saved.paused_until.is_some(), e.counts())
+            let (minutes, paused) = (e.settings.app.reminder_minutes, e.saved.paused_until.is_some());
+            (minutes, paused, if minutes == 0 || paused { (0, 0) } else { e.counts() })
         };
         let mut last = self.last_reminder.lock().unwrap_or_else(|e| e.into_inner());
         if minutes == 0 || paused || prs + approvals == 0 {
@@ -157,8 +159,14 @@ impl Service {
 
     pub fn set_panel_open(&self, open: bool) {
         if !self.panel_open.swap(open, Ordering::SeqCst) && open {
+            // Nothing was sent to the panel while it was closed.
+            self.host.changed();
             self.refresh();
         }
+    }
+
+    pub fn is_panel_open(&self) -> bool {
+        self.panel_open.load(Ordering::SeqCst)
     }
 
     pub fn set_locked(&self, locked: bool) {

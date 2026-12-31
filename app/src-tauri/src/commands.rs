@@ -1,4 +1,7 @@
 //! Everything the interface can ask for. Keys, ids and addresses from it are checked again here.
+//!
+//! A plain command runs on the main thread, which also moves, shows and focuses the windows. So anything that
+//! builds a list, or reads or writes a file, is `async`. `cancel_action` is not, so it can't overtake the next dialog.
 use crate::{
     desk::{provider, Desk},
     secrets, system, toast,
@@ -40,7 +43,7 @@ pub struct View {
     update: Option<Offer>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn view(desk: State<Desk>) -> View {
     let snapshot = desk.service().snapshot();
     let app = desk.settings().app;
@@ -56,7 +59,7 @@ pub fn view(desk: State<Desk>) -> View {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn refresh(desk: State<Desk>) {
     desk.service().refresh()
 }
@@ -77,7 +80,7 @@ pub async fn confirm_action(desk: State<'_, Desk>, id: String, comment: String) 
 }
 
 /// Opens only addresses that Yepbar built itself.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_link(app: AppHandle, desk: State<Desk>, url: String) -> Answer<()> {
     if !desk.service().engine().knows_url(&url) {
         return Err("That link isn't one of Yepbar's.".into());
@@ -102,7 +105,7 @@ pub fn open_settings(app: AppHandle) {
     windows_ui::open_settings(&app)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn resume(desk: State<Desk>) {
     desk.service().pause_until(None)
 }
@@ -124,7 +127,7 @@ pub struct SettingsView {
     tokens: BTreeMap<String, bool>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_view(app: AppHandle, desk: State<Desk>) -> SettingsView {
     let settings = desk.settings();
     SettingsView {
@@ -242,7 +245,7 @@ pub async fn test_notification() -> Answer<()> {
 }
 
 /// Fixed pages only.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_help(app: AppHandle, page: String, organization: Option<String>) -> Answer<()> {
     let url = match (&*page, organization) {
         ("tokens", Some(o)) => {
@@ -262,7 +265,7 @@ pub fn open_help(app: AppHandle, page: String, organization: Option<String>) -> 
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_logs(app: AppHandle) -> Answer<()> {
     let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|_| format!("{} didn't open the folder.", system::NAME))

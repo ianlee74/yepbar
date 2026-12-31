@@ -15,6 +15,12 @@ tokio.workspace = true
 chrono = { version = "0.4.46", default-features = false }
 yepbar-core = { path = "../core" }
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
 [dev-dependencies]
 axum = "0.8.9"
 tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+tokio = { workspace = true, features = ["io-util"] }

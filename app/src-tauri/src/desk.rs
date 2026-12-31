@@ -18,6 +18,7 @@ use yepbar_core::{
     settings::{self, Account, Loaded, Settings, SignIn},
 };
 
+const SLOW_DRAW: Duration = Duration::from_secs(1);
 const FIND_CLICKED: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
@@ -268,8 +269,17 @@ pub fn run_loops(app: &AppHandle) {
         let mut signed_out = false;
         loop {
             desk.dirty.notified().await;
+            let from = Instant::now();
             windows_ui::draw(&handle);
-            let _ = handle.emit("changed", ());
+            // Redrawing a panel nobody sees is wasted work. Opening it sends this again.
+            if desk.service().is_panel_open() {
+                let _ = handle.emit_to("panel", "changed", ());
+            }
+            let _ = handle.emit_to("settings", "changed", ());
+            // Both wait for the main thread. While it is stuck, no window can come to the front.
+            if from.elapsed() > SLOW_DRAW {
+                desk.log.line(&format!("slow draw {}ms", from.elapsed().as_millis()));
+            }
             let now = desk.service().engine().health().signed_out;
             if signed_out && !now {
                 toast::off_main(|| toast::withdraw("signed-out"));
