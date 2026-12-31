@@ -37,6 +37,7 @@ pub struct Pr {
     pub title: String,
     pub url: String,
     pub author: String,
+    pub created_at: Option<i64>,
     /// I created it.
     pub mine: bool,
     pub draft: bool,
@@ -119,6 +120,8 @@ pub struct Approval {
     pub run_id: String,
     pub run_number: String,
     pub run_url: String,
+    /// When its run was created, for a run the runs list may not hold.
+    pub run_created_at: Option<i64>,
     pub project_id: String,
     pub project: String,
     pub pipeline: String,

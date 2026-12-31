@@ -44,6 +44,28 @@ async fn approvals_know_whose_turn_it_is_and_where_they_are() {
 }
 
 #[tokio::test]
+async fn rows_say_when_they_were_created_even_for_a_run_the_list_left_out() {
+    let (fake, _, p) = setup().await;
+    let mut old = build(5003, "inProgress");
+    old["queueTime"] = json!("2026-11-01T08:00:00Z");
+    fake.edit(|d| d.old_builds.push(old));
+    let at = |t: &str| Some(chrono::DateTime::parse_from_rfc3339(t).unwrap().timestamp_millis());
+    let (_, s) = panel(&p, Rules::default()).await;
+    assert_eq!(number(&s, "101").created_at, at("2026-12-20T09:30:00.123Z"));
+    let run = |n: &str| s.runs.iter().find(|r| r.number == n && r.waiting).unwrap().created_at;
+    assert_eq!([run("2026.5001"), run("2026.5003")], [at("2026-12-24T10:00:00.123Z"), at("2026-11-01T08:00:00Z")]);
+    let asked = || fake.requests("/build/builds").into_iter().filter(|r| r.query.contains("buildIds")).map(|r| r.query).collect::<Vec<_>>();
+    assert_eq!(asked(), ["buildIds=5003&api-version=7.1"], "only the missing one that waits on me");
+    read(&p).await;
+    assert_eq!(asked().len(), 1, "and only once");
+
+    let (fake, _, p) = setup().await;
+    fake.fail("buildIds", 500, 9);
+    let approvals = read(&p).await.approvals.unwrap();
+    assert_eq!(approvals.iter().find(|a| a.id == GATE_GROUP).unwrap().run_created_at, None, "the approval stays");
+}
+
+#[tokio::test]
 async fn a_blocked_approver_cannot_act() {
     let (fake, _, p) = setup().await;
     fake.edit(|d| d.approvals[0]["blockedApprovers"] = json!([{ "id": "me-id" }]));

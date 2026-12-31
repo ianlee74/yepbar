@@ -62,6 +62,7 @@ pub struct PrRow {
     pub title: String,
     pub url: String,
     pub author: String,
+    pub created_at: Option<i64>,
     pub target: String,
     pub draft: bool,
     pub my_review: MyReview,
@@ -92,6 +93,8 @@ pub struct RunRow {
     pub repo: Option<String>,
     pub branch: String,
     pub requested_by: String,
+    /// When the run was created, also on a gate's row.
+    pub created_at: Option<i64>,
     pub since: Option<i64>,
     pub state: State,
     pub gate: bool,

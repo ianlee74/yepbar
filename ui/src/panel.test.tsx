@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { expect, test } from "vitest";
 import { setBridge, type View } from "./bridge";
 import { dialog, gate, mock, pr, run, view } from "./mock";
-import { ago, clock, elapsed, Panel } from "./panel";
+import { ago, clock, elapsed, Panel, when } from "./panel";
 
 async function show(v: View = view()) {
   const m = mock(v);
@@ -19,9 +19,22 @@ const sent = (m: ReturnType<typeof mock>, command: string) => m.calls.filter((c)
 test("shows each item once, with what waits on me first", async () => {
   await show();
   const mine = screen.getByRole("region", { name: "Waiting on me (3)" });
-  expect(within(mine).getAllByRole("listitem").filter((l) => l.dataset.key).map((l) => l.dataset.key)).toEqual(["ado/a1/approval/1", "ado/a1/pr/4821", "ado/a1/pr/4809"]);
+  expect(within(mine).getAllByRole("listitem").filter((l) => l.dataset.key).map((l) => l.dataset.key)).toEqual(["ado/a1/pr/4809", "ado/a1/approval/1", "ado/a1/pr/4821"]);
   expect(document.querySelectorAll("[data-key]")).toHaveLength(9);
   expect(screen.getByRole("region", { name: "Pull requests (2)" })).toBeTruthy();
+});
+
+test("what waits on me runs from oldest to newest, PRs and pipelines together, and says when each was created", async () => {
+  const at = (day: number) => new Date(2025, 2, day, 14, 5).getTime();
+  await show(view({
+    prs: [pr(9, { waiting: true, createdAt: at(9) }), pr(8, { waiting: true, createdAt: null }), pr(2, { waiting: true, createdAt: at(2) }), pr(1, { createdAt: at(1) })],
+    runs: [gate(5, { createdAt: at(5) }), gate(1, { createdAt: at(1) })],
+  }));
+  const rows = within(screen.getByRole("region", { name: "Waiting on me (5)" })).getAllByRole("listitem");
+  expect(rows.map((l) => l.dataset.key)).toEqual(["ado/a1/approval/1", "ado/a1/pr/2", "ado/a1/approval/5", "ado/a1/pr/9", "ado/a1/pr/8"]);
+  expect(rows.map((l) => l.querySelector("time")?.textContent)).toEqual([1, 2, 5, 9].map((d) => when(at(d))).concat(undefined as never));
+  expect(when(at(1))).toMatch(/2025/);
+  expect(document.querySelectorAll("time")).toHaveLength(4);
 });
 
 test("text from the platform is never markup", async () => {

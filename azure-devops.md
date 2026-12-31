@@ -42,11 +42,12 @@ Companion to [spec.md](spec.md). It holds what the Azure DevOps (ADO) module nee
 
 | Read | Request | Fields used |
 |---|---|---|
-| Active PRs | `GET {base}/git/pullrequests?searchCriteria.status=active&$top=200&$skip={n}&api-version=7.1`; page until a short page | `pullRequestId, title, isDraft, mergeStatus, sourceRefName, targetRefName, createdBy{id,displayName}, reviewers[]{id,vote,displayName}, autoCompleteSetBy, lastMergeSourceCommit.commitId, repository{id,name,project.id}` |
+| Active PRs | `GET {base}/git/pullrequests?searchCriteria.status=active&$top=200&$skip={n}&api-version=7.1`; page until a short page | `pullRequestId, title, isDraft, mergeStatus, sourceRefName, targetRefName, createdBy{id,displayName}, reviewers[]{id,vote,displayName}, autoCompleteSetBy, creationDate, lastMergeSourceCommit.commitId, repository{id,name,project.id}` |
 | PR work items | `GET {base}/git/repositories/{repoId}/pullRequests/{id}/workitems?api-version=7.1` | `value[].id` |
 | PR threads | `GET {base}/git/repositories/{repoId}/pullRequests/{id}/threads?api-version=7.1` | `status, isDeleted, comments[]{content,commentType}` |
 | PR policies | `GET {base}/policy/evaluations?artifactId={enc}&api-version=7.1-preview.1`, where `enc` is the encoded `vstfs:///CodeReview/CodeReviewId/{projectId}/{prId}` | `status, configuration.isBlocking, configuration.settings.displayName` (else `configuration.type.displayName`), `context.buildId` |
 | Active runs | `GET {base}/build/builds?statusFilter=inProgress,notStarted&$top=50&queryOrder=queueTimeDescending&api-version=7.1` | `id, buildNumber, status, definition.name, repository.name, sourceBranch, requestedFor.displayName, queueTime, startTime` |
+| Runs behind my approvals that the list above left out, once each | `GET {base}/build/builds?buildIds={ids}&api-version=7.1` | `id, queueTime` |
 | Pending approvals | `GET {base}/pipelines/approvals?state=pending&$expand=steps,permissions&api-version=7.1-preview.1` | `id, instructions, steps[]{status, assignedApprover{id,descriptor,displayName}}, pipeline.name, pipeline.owner{id = build id, name = run number}` |
 | Approvals assigned to me | same path, `?state=pending&userIds={myId}&api-version=7.1-preview.1` | `value[].id` |
 | Run timeline | `GET {base}/build/builds/{buildId}/timeline?api-version=7.1` | `records[]{id,parentId,type,name,state,result}` |

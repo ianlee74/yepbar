@@ -24,7 +24,7 @@ pub fn descriptor(v: &Value) -> String {
     }
 }
 
-fn time(v: &Value, field: &str) -> Option<i64> {
+pub fn time(v: &Value, field: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(v[field].as_str()?).ok().map(|t| t.timestamp_millis())
 }
 
@@ -113,6 +113,7 @@ impl AzureDevOps {
             repo: text(repo, "name"),
             title: text(p, "title"),
             author: text(&p["createdBy"], "displayName"),
+            created_at: time(p, "creationDate"),
             mine: is_me(&p["createdBy"], who),
             draft: p["isDraft"].as_bool().unwrap_or(false),
             source_branch: branch(&source),
@@ -171,6 +172,7 @@ impl AzureDevOps {
             run_url: self.run_url(project, &run),
             run_number: text(&a["pipeline"]["owner"], "name"),
             run_id: run,
+            run_created_at: None,
             project_id: project.to_lowercase(),
             project: project.into(),
             pipeline: text(&a["pipeline"], "name"),

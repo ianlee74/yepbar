@@ -110,6 +110,8 @@ pub struct AzureDevOps {
     threads: Cache<Vec<Thread>>,
     work_items: Cache<Option<WorkItem>>,
     timelines: Cache<Option<String>>,
+    /// When a run was created, for runs the runs list left out. `None` when the service didn't say.
+    created: Cache<Option<i64>>,
 }
 
 impl AzureDevOps {
@@ -136,6 +138,7 @@ impl AzureDevOps {
             threads: Cache::new(secs(90)),
             work_items: Cache::new(FIVE_MINUTES),
             timelines: Cache::new(secs(30)),
+            created: Cache::new(FIVE_MINUTES),
         }
     }
 
@@ -225,6 +228,34 @@ impl AzureDevOps {
         let assigned: HashSet<String> = mine["value"].as_array().into_iter().flatten().map(|a| map::text(a, "id").to_lowercase()).collect();
         let list = all["value"].as_array().ok_or_else(|| ReadError::Failed("the answer wasn't readable".into()))?;
         Ok(list.iter().map(|a| self.map_approval(a, project, who, &assigned)).collect())
+    }
+
+    /// When the runs behind my approvals were created. The runs list holds only the newest 50, and a run can wait for weeks.
+    /// Each missing one is asked for once, all in one request.
+    async fn created(&self, project: &str, runs: &[Run], approvals: &mut [Approval]) {
+        let listed: HashMap<&str, Option<i64>> = runs.iter().map(|r| (&*r.key, r.queued_at)).collect();
+        let known = |key: &str| self.created.old(key, "").flatten();
+        let mut ids: Vec<&str> = approvals
+            .iter()
+            .filter(|a| a.can_act && !a.run_id.is_empty() && !listed.contains_key(&*a.run_key) && known(&a.run_key).is_none() && self.created.fresh(&a.run_key, "").is_none())
+            .map(|a| &*a.run_id)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.truncate(100);
+        if !ids.is_empty() {
+            let list = ids.iter().map(|id| enc(id)).collect::<Vec<_>>().join(",");
+            // Without an answer the row only lacks its time, so this never fails the approvals.
+            if let Ok(read) = self.client.get(&format!("{}/build/builds?buildIds={list}&api-version=7.1", self.api(project))).await {
+                ids.iter().for_each(|id| self.created.put(&self.key("run", id), "", None));
+                for b in read["value"].as_array().into_iter().flatten() {
+                    self.created.put(&self.key("run", &map::text(b, "id")), "", map::time(b, "queueTime"));
+                }
+            }
+        }
+        for a in approvals {
+            a.run_created_at = listed.get(&*a.run_key).copied().flatten().or_else(|| known(&a.run_key));
+        }
     }
 
     /// The stage and environment, from the run's timeline and the checkpoint's own record.
@@ -356,11 +387,17 @@ impl Provider for AzureDevOps {
         let reads = join_all(names.iter().map(|project| async {
             let (prs, runs, approvals) = join3(self.active_prs(project, &who), self.active_runs(project, &who), self.pending(project, &who, None)).await;
             let approvals = match approvals {
-                Ok(list) => Ok(join_all(list.into_iter().map(|a| async {
-                    let p = self.place(project, &a).await;
-                    Approval { stage: p.stage, environment: p.environment, ..a }
-                }))
-                .await),
+                Ok(mut list) => {
+                    // After a failed read the panel still has the last runs. Don't ask a struggling service for more.
+                    if let Ok(runs) = &runs {
+                        self.created(project, runs, &mut list).await;
+                    }
+                    Ok(join_all(list.into_iter().map(|a| async {
+                        let p = self.place(project, &a).await;
+                        Approval { stage: p.stage, environment: p.environment, ..a }
+                    }))
+                    .await)
+                }
                 Err(e) => Err(e),
             };
             (prs, runs, approvals)
@@ -369,6 +406,7 @@ impl Provider for AzureDevOps {
         if reads.iter().all(|(_, _, a)| a.is_ok()) {
             let ids: HashSet<&str> = reads.iter().filter_map(|(_, _, a)| a.as_ref().ok()).flatten().map(|a| &*a.id).collect();
             self.places.keep(&ids);
+            self.created.keep(&reads.iter().filter_map(|(_, _, a)| a.as_ref().ok()).flatten().map(|a| &*a.run_key).collect());
         }
         let mut out = vec![];
         for s in sources {

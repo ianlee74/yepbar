@@ -33,6 +33,15 @@ export function elapsed(ms: number) {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
 
+/** The day and time, with the year only when it isn't this one. */
+export function when(ms: number) {
+  const d = new Date(ms);
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return d.toLocaleString([], { year, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+/** Oldest first. One without a time comes last. */
+const byAge = (a: PrRow | RunRow, b: PrRow | RunRow) => (a.createdAt ?? Number.MAX_VALUE) - (b.createdAt ?? Number.MAX_VALUE);
+
 export function clock(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -45,6 +54,11 @@ export function Link({ url, children, label }: { url: string; children: ReactNod
       {children}
     </button>
   );
+}
+
+function Created({ row: r }: { row: PrRow | RunRow }) {
+  if (!r.waiting || r.createdAt === null) return null;
+  return <div className="line small">Created <time dateTime={new Date(r.createdAt).toISOString()}>{when(r.createdAt)}</time></div>;
 }
 
 function Dot({ state, stale }: { state: State; stale: boolean }) {
@@ -90,6 +104,7 @@ const Pr = memo(function Pr({ row: p, where, open, toggle, act }: RowProps<PrRow
           {p.author} → {p.target}
           {p.workItem && <> · {p.workItemUrl ? <Link url={p.workItemUrl} label={`Work item ${p.workItem}`}>#{p.workItem}</Link> : <>#{p.workItem}</>}</>}
         </div>
+        <Created row={p} />
         <div className="tags">
           {p.draft && <span className="tag">Draft</span>}
           {review && <span className="tag">{review}</span>}
@@ -122,6 +137,7 @@ const Run = memo(function Run({ row: r, where, age, act }: Omit<RowProps<RunRow>
         <div className="line small">
           {[r.repo && r.branch ? `${r.repo}:${r.branch}` : r.branch, r.requestedBy && `queued by ${r.requestedBy}`, age].filter(Boolean).join(" · ")}
         </div>
+        <Created row={r} />
         {r.gate && !r.waiting && (
           <div className="line small">Waits on: {r.waitsOn.join(", ") || "someone else"}. <Link url={r.url}>Open in {r.platform}</Link></div>
         )}
@@ -228,7 +244,7 @@ export function Panel() {
       ((!filters.account || r.account === filters.account) && (!filters.source || r.project === filters.source) && (!filters.repo || r.repo === filters.repo));
     const [prs, runs] = [s?.prs.filter(keep) ?? [], s?.runs.filter(keep) ?? []];
     return {
-      mine: { runs: runs.filter((r) => r.waiting), prs: prs.filter((p) => p.waiting) },
+      mine: [...runs.filter((r) => r.waiting), ...prs.filter((p) => p.waiting)].sort(byAge),
       prs: prs.filter((p) => !p.waiting), runs: runs.filter((r) => !r.waiting),
       hidden: (s ? s.prs.length + s.runs.length : 0) - prs.length - runs.length,
     };
@@ -287,17 +303,17 @@ export function Panel() {
 
       <section aria-labelledby="mine">
         <h2 id="mine">Waiting on me ({waiting})</h2>
-        {shown.mine.prs.length + shown.mine.runs.length === 0 && empty(waiting ? "Hidden by your filters" : "Nothing is waiting on you")}
-        <ul>{shown.mine.runs.map(run)}{shown.mine.prs.map(pr)}</ul>
+        {shown.mine.length === 0 && empty(waiting ? "Hidden by your filters" : "Nothing is waiting on you")}
+        <ul>{shown.mine.map((r) => ("pipeline" in r ? run(r) : pr(r)))}</ul>
       </section>
       <section aria-labelledby="prs">
         <h2 id="prs">Pull requests ({shown.prs.length})</h2>
-        {shown.prs.length === 0 && empty(shown.mine.prs.length ? "No other active PRs" : "No active PRs")}
+        {shown.prs.length === 0 && empty(shown.mine.some((r) => !("pipeline" in r)) ? "No other active PRs" : "No active PRs")}
         <ul>{shown.prs.map(pr)}</ul>
       </section>
       <section aria-labelledby="runs">
         <h2 id="runs">Pipelines ({shown.runs.length})</h2>
-        {shown.runs.length === 0 && empty(shown.mine.runs.length ? "No other pipelines running or queued" : "No pipelines running or queued")}
+        {shown.runs.length === 0 && empty(shown.mine.some((r) => "pipeline" in r) ? "No other pipelines running or queued" : "No pipelines running or queued")}
         <ul>{shown.runs.map(run)}</ul>
       </section>
       {s.dialog && <ConfirmDialog key={s.dialog.key + s.dialog.action} dialog={s.dialog} />}

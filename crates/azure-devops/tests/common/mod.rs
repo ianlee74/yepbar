@@ -55,6 +55,8 @@ pub struct Data {
     pub approvals: Vec<Value>,
     pub assigned: Vec<String>,
     pub builds: Vec<Value>,
+    /// Active, but too old for the runs list. Only given when asked for by id.
+    pub old_builds: Vec<Value>,
     pub policies: HashMap<i64, Vec<Value>>,
     pub threads: HashMap<i64, Vec<Value>>,
     pub branch_policies: Vec<Value>,
@@ -70,7 +72,7 @@ pub struct Fake {
 
 pub fn pr(id: i64, repo: &str, source: &str, target: &str, author: &str) -> Value {
     json!({
-        "pullRequestId": id, "status": "active", "title": format!("Title {id}"), "isDraft": false, "mergeStatus": "succeeded",
+        "pullRequestId": id, "status": "active", "creationDate": "2026-12-20T09:30:00.1234567Z", "title": format!("Title {id}"), "isDraft": false, "mergeStatus": "succeeded",
         "sourceRefName": format!("refs/heads/{source}"), "targetRefName": format!("refs/heads/{target}"),
         "createdBy": { "id": author, "displayName": format!("Name of {author}") }, "reviewers": [],
         "lastMergeSourceCommit": { "commitId": format!("commit-{id}") },
@@ -248,7 +250,10 @@ async fn answer(State(fake): State<Arc<Fake>>, method: Method, uri: Uri, headers
     } else if path.ends_with("/policy/configurations") {
         list(d.branch_policies.clone())
     } else if path.ends_with("/build/builds") {
-        list(d.builds.clone())
+        match param(&query, "buildIds") {
+            Some(ids) => list(d.old_builds.iter().filter(|b| ids.split(',').any(|id| b["id"].to_string() == id)).cloned().collect()),
+            None => list(d.builds.clone()),
+        }
     } else if path.ends_with("/timeline") {
         let stage = |id: &str, name: &str, result: Value| json!({ "id": id, "type": "Stage", "name": name, "result": result });
         match &*after("/builds").replace("/timeline", "") {

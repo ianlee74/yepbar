@@ -1,15 +1,16 @@
 // Made-up data for working on the interface in a browser, and for its tests.
 import type { Bridge, Dialog, PrRow, RowButton, RunRow, SettingsView, View } from "./bridge";
 
+const HOUR = 3600_000;
 const button = (action: RowButton["action"], label: string, more: Partial<RowButton> = {}): RowButton => ({ action, label, off: null, busy: false, ...more });
 export const pr = (n: number, more: Partial<PrRow> = {}): PrRow => ({
   key: `ado/a1/pr/${n}`, account: "Contoso", source: "s1", project: "Payments", repo: "shop-api", number: String(n), title: `Change number ${n}`,
-  url: `https://dev.azure.com/contoso/pr/${n}`, author: "Pat Other", target: "dev", draft: false, myReview: "none", autoComplete: false, workItem: null, workItemUrl: null,
+  url: `https://dev.azure.com/contoso/pr/${n}`, author: "Pat Other", createdAt: Date.now() - 3 * HOUR, target: "dev", draft: false, myReview: "none", autoComplete: false, workItem: null, workItemUrl: null,
   issues: [], state: "not-started", waiting: false, stale: false, buttons: [button("approvePr", "Approve")], message: null, ...more,
 });
 export const run = (n: number, more: Partial<RunRow> = {}): RunRow => ({
   key: `ado/a1/run/${n}`, account: "Contoso", source: "s1", project: "Payments", pipeline: "shop-deploy", number: `2026.${n}`, url: `https://dev.azure.com/contoso/run/${n}`,
-  platform: "Azure DevOps", label: "Running", repo: "shop-api", branch: "dev", requestedBy: "Sam Lee", since: Date.now() - 65 * 60000, state: "in-progress", gate: false,
+  platform: "Azure DevOps", label: "Running", repo: "shop-api", branch: "dev", requestedBy: "Sam Lee", createdAt: Date.now() - 26 * HOUR, since: Date.now() - 65 * 60000, state: "in-progress", gate: false,
   waiting: false, waitsOn: [], stale: false, buttons: [], message: null, ...more,
 });
 export const gate = (n: number, more: Partial<RunRow> = {}) =>
@@ -19,7 +20,7 @@ export const view = (more: Partial<View["snapshot"]> = {}, top: Partial<View> = 
   const prs = more.prs ?? [
     pr(4821, { title: "Retry card payments when the bank times out", state: "next", waiting: true, workItem: "1203", workItemUrl: "https://dev.azure.com/contoso/wi/1203", issues: [{ text: "2 unresolved threads", tone: "amber", url: null }] }),
     pr(4817, { title: "<img src=x onerror=alert(1)> Upgrade the web framework", state: "stopped", repo: "shop-web", issues: [{ text: "Build failed: CI", tone: "red", url: "https://dev.azure.com/contoso/build/1" }], myReview: "rejected" }),
-    pr(4809, { title: "Show delivery dates in the basket", state: "done", waiting: true, buttons: [button("completePr", "Complete")], myReview: "approved", autoComplete: true }),
+    pr(4809, { title: "Show delivery dates in the basket", state: "done", waiting: true, createdAt: Date.now() - 75 * HOUR, buttons: [button("completePr", "Complete")], myReview: "approved", autoComplete: true }),
     pr(4799, { title: "Try the new search", draft: true, project: "Platform", repo: "search" }),
   ];
   const runs = more.runs ?? [gate(1), gate(2, { waiting: false, waitsOn: ["Release approvers"], buttons: [], label: "Waiting on approval: Staging (Verify)" }), run(3), run(4, { state: "stopped", label: "Stage failed: Test" }), run(5, { state: "not-started", label: "Queued" })];

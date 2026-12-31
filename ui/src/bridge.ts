@@ -9,13 +9,13 @@ export type Issue = { text: string; tone: Tone; url: string | null };
 export type RowButton = { action: Action; label: string; off: string | null; busy: boolean };
 export type PrRow = {
   key: string; account: string; source: string; project: string; repo: string; number: string; title: string; url: string;
-  author: string; target: string; draft: boolean; autoComplete: boolean; workItem: string | null; workItemUrl: string | null;
+  author: string; createdAt: number | null; target: string; draft: boolean; autoComplete: boolean; workItem: string | null; workItemUrl: string | null;
   myReview: "none" | "approved" | "approvedWithSuggestions" | "waitingForAuthor" | "rejected" | "declined";
   issues: Issue[]; state: State; waiting: boolean; stale: boolean; buttons: RowButton[]; message: string | null;
 };
 export type RunRow = {
   key: string; account: string; source: string; project: string; pipeline: string; number: string; url: string; platform: string;
-  label: string; repo: string | null; branch: string; requestedBy: string; since: number | null; state: State; gate: boolean;
+  label: string; repo: string | null; branch: string; requestedBy: string; createdAt: number | null; since: number | null; state: State; gate: boolean;
   waiting: boolean; waitsOn: string[]; stale: boolean; buttons: RowButton[]; message: string | null;
 };
 export type Plan = { mergeStrategy: string | null; deletesSource: boolean; completesWorkItems: boolean; commit: string | null };
