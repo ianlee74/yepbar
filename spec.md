@@ -232,6 +232,8 @@ Opens on tray click, by the taskbar, about 390 px wide, scrolling. Esc or losing
 
 **Section "Waiting on me (n)"** comes first, then **"Pull requests (n)"** and **"Pipelines (n)"**. Empty texts: `No active PRs`, `No pipelines running or queued`, `Loading…` before the first read. With several sources, each row shows its project, plus the account when there is more than one. Filters for account, source and repository are remembered. They never change the count or notifications.
 
+"Waiting on me" mixes PRs and runs and goes from oldest to newest by when the PR or run was created, whatever its state. Each row there says `Created {day}, {time}` in local time. One whose time couldn't be read comes last. The other two sections keep the sorts in section 6.
+
 **PR row**
 - State dot, repository, `#{id}` (link to the PR), title (click to expand)
 - `{author} → {target branch} · #{work item}` (link)
